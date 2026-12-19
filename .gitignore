@@ -1,0 +1,14 @@
+# Private media, song packages, exports and development files
+*.mp3
+*.zip
+*.wav
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.json
+*Private*.html
+qa/
+personal/
+upload/
+.DS_Store

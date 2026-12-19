@@ -1,2 +1,34 @@
-# nawa
-A personal offline reader for learning Arabic through songs.
+# Nawa
+
+A Russian-language reader for learning Arabic through songs. Personal project. All rights reserved.
+
+The web app starts with an empty library. It has no backend, analytics, dependencies, or built-in song collection. Private packages belong in Files or iCloud Drive. Never commit your music, packages or personal exports to this repository.
+
+## iPhone
+
+1. Open the Pages address in Safari. Tap Share, Add to Home Screen, then Open as Web App.
+2. Launch from the new icon while connected. Use **Выбрать ZIP-файл** to import one or more original ZIP files from Files. Do not unzip them first.
+3. Tap **Nawa** to switch songs. Check for **Доступно офлайн** and test a fresh launch in airplane mode. Retain the original packages as backups. A new browser, a different origin, or cleared storage may require reimporting.
+4. Tap a line's play button to practice. Switch **Строка** to **Песня** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
+5. The cover menu opens timing edits and ZIP export. After edits, save a new ZIP to Files. Importing another package with the same id replaces its audio and timestamps after confirmation. Bookmarks and preferences stay on the device.
+
+## Adding a package
+
+Use **Сохранить пакет песни** on a local example as a template. A package is a ZIP of root-level files. Store them uncompressed for widest compatibility. Deflated entries require browser support for deflate-raw. Maximum archive size is 80 MiB, MP3 size 75 MiB and each JSON file 2 MiB.
+
+| File | Content |
+| --- | --- |
+| metadata.json | version 1, stable unique id, title in Arabic, name in Russian, artist, dialect, art (night or dunes), verified boolean, summary with ru and en, optional sounds keyed by Arabic letter with ru and en notes |
+| lyrics.json | Ordered array of occurrences, each with key, ar, section (Russian heading or empty string), note (id or empty string), start and end in seconds |
+| translations.json | One object per lyric key, with ru and en text |
+| pronunciation.json | One object per lyric key, with cyr and lat readings |
+| notes.json | One object per note id, with phrase, ru, en |
+| audio.mp3 | Optional track, also attachable through the cover menu |
+
+Use short ASCII letters, numbers, underscores and hyphens for identifiers. Give each new song a distinct id. Repeat keys to share wording, but keep a separate timing for each occurrence. Set both times to null for an unaligned line. Insert a new record in the local package to change recordings or dialects. The app expects up to 1000 non-overlapping lines.
+
+## Deployment and updates
+
+Serve this directory at the root of a GitHub Pages project from the main branch. All paths are relative. Increment the cache version in sw.js with every release. Reopen online and close all old windows to allow a waiting worker to activate. The browser caches the app files, while the songs are stored in IndexedDB. No upload or background synchronization with iCloud is performed.
+
+For local development run `python3 -m http.server 8080 --bind 127.0.0.1` from this folder. Use localhost for the service worker. Check imports, export and reimport, both reading scripts, repeat playback and offline relaunch before each release.
