@@ -82,6 +82,7 @@ function createPracticePlayer(media,notify,done,failed){
  }
  function position(){
   if(!state)return null;
+  if(repeatTimer!==null)return state.end;
   return Math.min(state.end,Math.max(state.start,(state.sliced?state.start:0)+media.currentTime));
  }
  function playing(){return !!state&&(!media.paused||repeatTimer!==null)}
@@ -117,6 +118,7 @@ function createPracticePlayer(media,notify,done,failed){
   if(!state||repeatTimer!==null)return;
   const item=state;
   media.pause();cancelAnimationFrame(raf);
+  item.completed++;
   if(--item.remaining>0){
    repeatTimer=setTimeout(()=>{
     repeatTimer=null;
@@ -147,18 +149,23 @@ function createPracticePlayer(media,notify,done,failed){
   if(state)clear();
   const clip=decoded?LineClips.cut(decoded,item):null;
   if(clip)clipURL=URL.createObjectURL(clip);
-  state={...item,sliced:!!clip};
+  state={...item,sliced:!!clip,completed:0};
   media.src=clipURL||trackURL;
   if(!clip)media.currentTime=item.start;
   resume();
  }
- function toggle(){
-  if(repeatTimer!==null)stop();
-  else if(media.paused)resume();
-  else {media.pause();notify()}
+ function plays(total){
+  if(!state||state.preview)return;
+  // Count passes already completed. Never cut the current pass short.
+  const waiting=repeatTimer!==null;
+  state.remaining=Math.max(waiting?0:1,total-state.completed);
+  if(!state.remaining){
+   const item=state;
+   clear();done(item,item.end,true);
+  }else notify();
  }
  function speed(value){
   if(state){state.speed=value;media.defaultPlaybackRate=media.playbackRate=value}
  }
- return {load,start,stop,speed,toggle,position,playing,get active(){return state},get availability(){return availability}};
+ return {load,start,stop,speed,plays,position,playing,get active(){return state},get availability(){return availability}};
 }

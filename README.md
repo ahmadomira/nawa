@@ -13,14 +13,24 @@ Tap **English** or **Русский** beside the settings icon. You can also cho
 1. Open the Pages address in Safari. Tap Share, Add to Home Screen, then Open as Web App.
 2. Launch from the new icon while connected. Use **Choose a ZIP file** or **Выбрать ZIP-файл** to import one or more original ZIP files from Files. Do not unzip them first.
 3. Tap **Nawa** to switch songs. Check for **Available offline** or **Доступно офлайн** and test a fresh launch in airplane mode. Retain the original packages as backups. A new browser, a different origin, or cleared storage may require reimporting.
-4. Tap a line's play button to practice. Switch **Line** to **Song** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
+4. The center **Play** button plays the full song from the time shown. Tap or drag the progress bar to move. A paused track stays paused. If music was playing, it continues from the new position.
 5. The cover menu opens timing edits and ZIP export. After edits, save a new ZIP to Files. Importing another package with the same id replaces its audio and timestamps after confirmation. Bookmarks and preferences stay on the device.
+
+## Practicing a line
+
+The **Song / Line** switch controls what happens when you tap a lyric. New installations start in Song mode. Existing installations keep their last selection.
+
+- In **Song**, tap a lyric to play from its original timestamp and continue through the track.
+- In **Line**, choose **1**, **3** or **∞** in the bottom player, then tap a lyric. The count is the total number of plays. Change it while listening to extend a practice session or finish after the current pass. Choosing **1** during a gap cancels the next repeat. The selection stays in effect for the next line.
+- Switch to **Song** while a line is playing to continue from that exact point. If playback is stopped, press the center button to play the song from the displayed position. Tap the lyric itself to practice it again.
 
 ## Line calibration
 
 Open **Settings → Playback → Line calibration** to adjust single lines and their repeats. Start and End both default to 100 milliseconds earlier, keeping the duration the same unless a clip reaches a track boundary. Drag the sliders or use the buttons for 10 millisecond steps. The fade at both edges defaults to 5 milliseconds.
 
-Use the arrows to choose a line. **Original** plays the saved boundaries without fades. **Adjusted** previews your settings once. **Reset defaults** restores just these three controls. They are saved locally for all songs and leave full-song playback, highlighting, and exported timestamps unchanged.
+**This song** opens with the settings for the current song. Changing any slider saves a separate set of values for that song on this device. **Use defaults** removes its override. **Defaults** changes the shared settings for all songs without an override. Your previous calibration remains the shared default.
+
+Use the arrows to choose a line. **Original** plays the saved boundaries without fades. **Adjusted** previews the selected settings once. These controls leave full-song playback, highlighting, and exported timestamps unchanged.
 
 Nawa cuts each practice clip locally in memory. While decoding, or if a recording is too large or cannot be decoded, playback uses a separate player that seeks to the adjusted times. The end may be less precise and fades are unavailable in that mode.
 

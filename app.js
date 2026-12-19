@@ -6,11 +6,11 @@ const button=(a,title,inner,cl='circle',attrs='')=>`<button type="button" class=
 const fold=(k,t,i,c)=>button(k,t,icon(i),c);
 const standalone=location.protocol==='file:'||!!window.privateLibrary;
 const storeName='nawa:v1:'+location.pathname.replace(/index\.html$/,'');
-const defaults={ui:'ru',language:'ru',pron:'cyr',mode:'learn',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
+const defaults={ui:'ru',language:'ru',pron:'cyr',mode:'listen',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
 let prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storeName)||'{}'))}catch{}
 prefs.clipSettings=LineClips.settings(prefs.clipSettings);
-let finishedLine=false;
+prefs.clipBySong=Object.fromEntries(Object.entries(prefs.clipBySong||{}).map(([id,c])=>[id,LineClips.settings(c)]));
 let songs=[],song=null,db=null,page='text',filter=false,url='',toastTimer,marked=-1,frame,editing=null,offline=false;
 const interfaceLanguages={ru:'Русский',en:'English'};
 let langs,scripts;
@@ -162,8 +162,11 @@ function group(key,title,choices){
 }
 let tuning=null;
 const ms=(n)=>String(n).replace('-','−')+' '+ui('ms');
+function calibration(scope='song'){
+ return scope==='song'&&song&&prefs.clipBySong[currentId()]||prefs.clipSettings;
+}
 function calibrationButton(){
- const c=prefs.clipSettings;
+ const c=calibration();
  return button('calibrate',ui('calibrate'),icon('sliders',17)+'<strong>'+ui('calibrate')+'</strong><span>'+ms(c.start)+' / '+ms(c.end)+'</span>'+icon('right',16),'calibrationLink')
 }
 function adjustment(k){
@@ -172,20 +175,37 @@ function adjustment(k){
   <div class="adjustLabel"><label for="${id}">${label}</label><output id="${id}-value" for="${id}"></output></div>
   <div class="adjustBar">
    ${button('adjust:'+k+':-1',ui('decrease',label),'−','stepper','id="'+id+'-minus"')}
-   <input type="range" id="${id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${prefs.clipSettings[k]}">
+   <input type="range" id="${id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${calibration(tuning.scope)[k]}">
    ${button('adjust:'+k+':1',ui('increase',label),'+','stepper','id="'+id+'-plus"')}
   </div></div>`;
 }
 function refreshAdjustments(){
+ const scoped=tuning.scope==='song',config=calibration(tuning.scope);
+ if(song){
+  for(const scope of ['song','default']){
+   const el=$('#scope-'+scope);
+   el.classList.toggle('chosen',scope===tuning.scope);
+   el.setAttribute('aria-pressed',String(scope===tuning.scope));
+  }
+  const info=$('#scopeInfo'),message=scoped?ui(prefs.clipBySong[currentId()]?'songCustom':'songInherits',displayName(song.metadata)):ui('scopeHelp');
+  if(info.textContent!==message)info.textContent=message;
+ }
+ const reset=$('#resetCalibration'),title=ui(scoped?'useDefaults':'clipReset');
+ reset.textContent=title;reset.title=title;reset.setAttribute('aria-label',title);
+ reset.disabled=scoped&&!prefs.clipBySong[currentId()];
  for(const [k,c] of Object.entries(LineClips.controls)){
-  const id='#offset-'+k, n=prefs.clipSettings[k],label=(n>0&&k!=='fade'?'+':'')+ms(n);
+  const id='#offset-'+k, n=config[k],label=(n>0&&k!=='fade'?'+':'')+ms(n);
   $(id).value=n;$(id).setAttribute('aria-valuetext',label);$(id+'-value').textContent=label;
   $(id+'-minus').disabled=n===c.min;$(id+'-plus').disabled=n===c.max;
  }
 }
 function setAdjustment(k,value){
  if(practice.active?.preview)practice.stop();
- prefs.clipSettings=LineClips.settings(k?{...prefs.clipSettings,[k]:value}:null);
+ const config=LineClips.settings(k?{...calibration(tuning.scope),[k]:value}:null);
+ if(tuning.scope==='song'){
+  if(k)prefs.clipBySong[currentId()]=config;
+  else delete prefs.clipBySong[currentId()];
+ }else prefs.clipSettings=config;
  remember();refreshAdjustments();showComparison();
 }
 function comparisonState(){
@@ -220,8 +240,11 @@ function openCalibration(){
  const ids=[];
  if(song?.audio)lines().forEach((l,i)=>{if(l.start!=null)ids.push(i)});
  const selected=marked>=0?marked:prefs.positions[currentId()];
- tuning={ids,which:Math.max(0,ids.indexOf(selected)),y:dialog.scrollTop};
+ tuning={ids,which:Math.max(0,ids.indexOf(selected)),y:dialog.scrollTop,scope:song?'song':'default'};
  showSheet(ui('calibrate'),`<div class="calibration">
+  ${song?`<div class="calibrationScope"><div class="seg" role="group" aria-label="${ui('scope')}">
+   ${['song','default'].map(k=>button('scope:'+k,ui('scope'+k),ui('scope'+k),'','id="scope-'+k+'"')).join('')}
+  </div><small id="scopeInfo" aria-live="polite"></small></div>`:''}
   <small>${ui('clipHint')}</small>
   ${Object.keys(LineClips.controls).map(adjustment).join('')}
   ${!ids.length?'<small>'+ui('clipNoSong')+'</small>':`<div class="compare">
@@ -230,7 +253,7 @@ function openCalibration(){
     <div id="clipArabic" lang="ar" dir="rtl"></div>
     <div class="compareActions">${['original','adjusted'].map(k=>button('compare:'+k,ui('clip'+k),ui('clip'+k),'comparePlay','id="compare-'+k+'"')).join('')}</div>
     <small role="status" id="previewHint"></small></div>`}
-  <div class="calibrationFoot">${button('clipReset',ui('clipReset'),ui('clipReset'),'link')}${button('clipBack',ui('clipBack'),ui('clipBack'),'link')}</div>
+  <div class="calibrationFoot">${button('clipReset',ui('clipReset'),ui('clipReset'),'link','id="resetCalibration"')}${button('clipBack',ui('clipBack'),ui('clipBack'),'link')}</div>
  </div>`);
  for(const k of Object.keys(LineClips.controls))$('#offset-'+k).oninput=e=>setAdjustment(k,+e.target.value);
  refreshAdjustments();showComparison();
@@ -296,38 +319,60 @@ function focusLine(i,follow=false){
  if(el){el.classList.add('current');if(follow&&page==='text')el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}
  if(i>=0&&song&&prefs.positions[currentId()]!==i){prefs.positions[currentId()]=i;remember()}
 }
-// The song player always uses the original timebase and timestamps.
+// The dock always shows absolute time in the song, including during practice.
+let scrub=null;
+const timeline=createSongTimeline(audio,refreshPlayer,()=>toast(ui('seekError')));
 const practice=createPracticePlayer($('#clip'),()=>{
  refreshPlayer();comparisonState();
-},(item,where,ended)=>{
- if(!item.preview){
-  if(Number.isFinite(audio.duration))audio.currentTime=Math.min(where,audio.duration);
-  finishedLine=ended;
- }
+},(item,where)=>{
+ if(!item.preview)timeline.seek(where);
  refreshPlayer();comparisonState();
 },item=>{
  if(item.preview&&tuning)tuning.error=ui('playError');
  else toast(ui('playError'));
  refreshPlayer();comparisonState();
 });
+const playCount=()=>prefs.loops==='inf'?Infinity:Number(prefs.loops);
+function songPosition(){
+ if(scrub)return scrub.time;
+ return practice.active&&!practice.active.preview?practice.position():timeline.position();
+}
+function lineAt(time){return lines().findIndex(l=>l.start!=null&&time>=l.start&&time<l.end)}
+function beginSeek(){
+ scrub={time:songPosition(),resume:!audio.paused||linePlaying()};
+ stop();
+}
+function previewSeek(time){
+ scrub.time=time;refreshPlayer();
+}
+function commitSeek(){
+ if(!scrub)return;
+ const {time,resume}=scrub;
+ scrub=null;
+ timeline.seek(time);
+ const i=lineAt(time);
+ focusLine(i,i>=0&&prefs.follow==='yes');
+ if(resume&&(!timeline.duration()||time<timeline.duration()))startAudio();
+ refreshPlayer();
+}
 function startLine(i,preview=null){
- if(lines()[i].start>=audio.duration){
+ if(timeline.duration()&&lines()[i].start>=timeline.duration()){
   if(preview&&tuning){tuning.error=ui('badTime');comparisonState()}
   else toast(ui('badTime'));
   return;
  }
- const config=preview==='original'?LineClips.original:prefs.clipSettings;
+ const config=preview==='original'?LineClips.original:calibration(preview?tuning.scope:'song');
  const part=LineClips.bounds(lines()[i],config,audio.duration);
  practice.start({...part,index:i,preview,speed:+prefs.speed,gap:+prefs.gap,
-  remaining:preview?1:prefs.loops==='inf'?Infinity:+prefs.loops},url);
+  remaining:preview?1:playCount()},url);
 }
 function stop(){
- practice.stop();finishedLine=false;
+ practice.stop();
  audio.pause();cancelAnimationFrame(frame);refreshPlayer();
 }
 function linePlaying(){return !practice.active?.preview&&practice.playing()}
 function resetTrack(){
- stop();practice.load(null);if(url){URL.revokeObjectURL(url);url=''}
+ scrub=null;stop();timeline.reset();practice.load(null);if(url){URL.revokeObjectURL(url);url=''}
  audio.removeAttribute('src');audio.load();
  if(song?.audio){url=URL.createObjectURL(song.audio);audio.src=url;audio.preservesPitch=true;audio.playbackRate=Number(prefs.speed)}
 }
@@ -338,6 +383,24 @@ function choose(s,restore=false){
  resetTrack();draw();window.scrollTo(0,0);
  const index=prefs.positions[currentId()];
  if(restore&&index>0&&lines()[index]){focusLine(index);$('#line'+index)?.scrollIntoView({block:'center'})}
+}
+function repeatControls(){
+ if(prefs.mode!=='learn')return '';
+ const label=ui('repeats');
+ return `<div class="repeatRow"><span>${icon('repeat',16)}${label}</span>
+  <div class="seg" role="group" aria-label="${label}">
+  ${[['1','1','once'],['3','3','three'],['inf','∞','repeat']].map(([value,text,key])=>
+    button('plays:'+value,ui(key),text,prefs.loops===value?'chosen':'',
+     'id="plays-'+value+'" aria-pressed="'+(prefs.loops===value)+'"')).join('')}
+  </div></div>`;
+}
+function refreshRepeats(){
+ for(const value of ['1','3','inf']){
+  const b=$('#plays-'+value);
+  if(!b)continue;
+  b.classList.toggle('chosen',prefs.loops===value);
+  b.setAttribute('aria-pressed',String(prefs.loops===value));
+ }
 }
 function player(){
  const dock=$('#dock');dock.hidden=!song?.audio;
@@ -350,13 +413,8 @@ function player(){
  ${button('play',ui('play'),icon('play',22,true),'bigplay','id="toggle"')}
  ${fold('next',ui('next'),'next')}
  ${button('speed',ui('changeSpeed'),speedLabel(prefs.speed),'rate')}
- </div></div>`;
- $('#seek').oninput=e=>{
-  const target=+e.target.value,resume=linePlaying();
-  practice.stop();finishedLine=false;audio.currentTime=target;
-  if(resume)startAudio();
-  refreshPlayer()
- };
+ </div>${repeatControls()}</div>`;
+ bindTimeline($('#seek'),beginSeek,previewSeek,commitSeek);
  refreshPlayer()
 }
 let activeButton;
@@ -374,22 +432,26 @@ function updateRowButton(){
 function refreshPlayer(){
  updateRowButton();
  if(!$('#toggle'))return;
- const paused=audio.paused&&!linePlaying(),b=$('#toggle');
- if(b.dataset.paused!==String(paused)){b.dataset.paused=paused;b.innerHTML=icon(paused?'play':'pause',22,true);b.setAttribute('aria-label',paused?ui('play'):ui('pause'));b.title=paused?ui('play'):ui('pause')}
- const d=audio.duration||1, t=practice.active&&!practice.active.preview?practice.position():audio.currentTime;
- $('#elapsed').textContent=clock(t);$('#duration').textContent=clock(audio.duration);
- $('#seek').max=d;$('#seek').value=t;$('#seek').style.setProperty('--pos',(t/d*100)+'%')
+ const paused=scrub?!scrub.resume:audio.paused&&!linePlaying(),b=$('#toggle');
+ if(b.dataset.paused!==String(paused)){b.dataset.paused=paused;b.innerHTML=icon(paused?'play':'pause',22,true);b.title=paused?ui('playSong'):ui('pause');b.setAttribute('aria-label',b.title)}
+ const d=timeline.duration()||lines().findLast(l=>l.end!=null)?.end||0;
+ const t=songPosition(),bar=$('#seek');
+ $('#elapsed').textContent=clock(t);$('#duration').textContent=d?clock(d):'–:––';
+ bar.disabled=!d;
+ if(!scrub)bar.max=d||1;
+ bar.value=t;bar.style.setProperty('--pos',Math.min(100,t/(Number(bar.max)||1)*100)+'%');
+ bar.setAttribute('aria-valuetext',clock(t));
 }
 function startAudio(){
+ if(!editing)timeline.preparePlay();
  audio.playbackRate=+prefs.speed;
  audio.play().catch(e=>{if(e.name!=='AbortError'){stop();toast(ui('playError'))}});
 }
 function tick(){
  cancelAnimationFrame(frame);
  if(editing){syncDisplay();if(editing.testEnd!=null&&audio.currentTime>=editing.testEnd){audio.pause();editing.testEnd=null}}
- else if(!practice.active&&!audio.seeking&&audio.duration){
-  const t=audio.currentTime;
-  const i=lines().findIndex(l=>l.start!=null&&t>=l.start&&t<l.end);
+ else if(!scrub&&!practice.active&&!audio.seeking&&audio.duration){
+  const i=lineAt(timeline.position());
   if(i!==marked)focusLine(i,prefs.follow==='yes');
  }
  refreshPlayer();
@@ -397,7 +459,8 @@ function tick(){
 }
 audio.addEventListener('play',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);refreshPlayer()});
 audio.addEventListener('pause',()=>{refreshPlayer();if(editing)syncDisplay()});
-audio.addEventListener('timeupdate',()=>{if(editing)syncDisplay()});
+audio.addEventListener('timeupdate',()=>{if(editing)syncDisplay();else if(!practice.active)refreshPlayer()});
+audio.addEventListener('seeked',refreshPlayer);
 audio.addEventListener('ended',refreshPlayer);
 function preparePractice(event){
  const media=event.target;
@@ -417,13 +480,13 @@ function playLine(i,single=prefs.mode==='learn',scroll=false){
   ${bi(song.translations[l.key])}
   <small>${ui('noTrack')}</small>${button('attach',ui('attach'),icon('music',16)+ui('attach'),'primary')}`);return}
  if(l.start==null){align(i);return}
- if(l.start>=audio.duration){toast(ui('badTime'));return}
+ if(timeline.duration()&&l.start>=timeline.duration()){toast(ui('badTime'));return}
  stop();focusLine(i,scroll);
  if(single){startLine(i);return}
- audio.currentTime=l.start;startAudio()
+ timeline.seek(l.start);startAudio()
 }
 function move(delta){
- const i=marked<0?lines().findLastIndex(l=>l.start!=null&&l.start<=audio.currentTime):marked;
+ const i=marked<0?lines().findLastIndex(l=>l.start!=null&&l.start<=songPosition()):marked;
  let j=i+delta;
  while(j>=0&&j<lines().length&&(lines()[j].start==null||(filter&&!isSaved(j))))j+=delta;
  if(!lines().some(l=>l.start!=null)){align(0);return}
@@ -576,7 +639,7 @@ async function exportSong(){
 }
 // Edit times per occurrence. Draft edits never touch the stored song until Save.
 function align(i=0){
- stop();
+ stop();timeline.reset();
  editing={draft:lines().map(l=>({...l})),index:i,testEnd:null};
  showSheet(ui('sync'),`<div class="sync">
  <small>${ui('timingHelp')}</small>
@@ -647,8 +710,12 @@ function dismiss(){
 dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
 dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientY<dialog.getBoundingClientRect().top)dismiss()});
 function changePref(k,v){
- if(['mode','loops','gap'].includes(k))stop();
+ const continueLine=k==='mode'&&v==='listen'&&linePlaying();
+ if(k==='mode'&&v==='listen'&&practice.active)practice.stop();
  prefs[k]=v;remember();applyTheme();
+ if(k==='loops'){practice.plays(playCount());refreshRepeats()}
+ if(k==='gap'&&practice.active)practice.active.gap=+v;
+ if(continueLine)startAudio();
  if(k==='ui'){
    // Keep playback, expanded notes, temporary hints and the reading position intact.
    const anchor=$$('#content > article, #content > section').find(el=>el.getBoundingClientRect().bottom>155);
@@ -687,7 +754,10 @@ async function handle(source,action){
   case 'clipBack':{
    const y=tuning.y;leaveCalibration();settings();dialog.scrollTop=y;break
   }
-  case 'adjust':setAdjustment(v,prefs.clipSettings[v]+Number(val)*LineClips.controls[v].step);break;
+  case 'scope':
+   if(practice.active?.preview)practice.stop();
+   tuning.scope=v;refreshAdjustments();showComparison();break;
+  case 'adjust':setAdjustment(v,calibration(tuning.scope)[v]+Number(val)*LineClips.controls[v].step);break;
   case 'clipReset':setAdjustment();break;
   case 'clipMove':
    if(practice.active?.preview)practice.stop();
@@ -732,18 +802,18 @@ async function handle(source,action){
   case 'remove':{
     if(!confirm(ui('confirmRemove',displayName(song.metadata))))break;
     await dbOp('delete',currentId());
-    delete prefs.marks[currentId()];delete prefs.positions[currentId()];
+    delete prefs.marks[currentId()];delete prefs.positions[currentId()];delete prefs.clipBySong[currentId()];
     songs=songs.filter(s=>s!==song);choose(songs[0]||null);break
   }
   case 'mode':changePref('mode',prefs.mode==='listen'?'learn':'listen');toast(prefs.mode==='listen'?ui('continueToast'):ui('lineToast'));break;
+  case 'plays':changePref('loops',v);break;
   case 'speed':changePref('speed',({'1':'0.75','0.75':'0.9','0.9':'1'})[prefs.speed]);break;
   case 'prev':move(-1);break;
   case 'next':move(1);break;
   case 'play':
-   if(practice.active){practice.toggle();break}
-   if(!audio.paused){audio.pause();break}
-   if(finishedLine&&prefs.mode==='learn'&&marked>=0&&lines()[marked]?.start!=null)playLine(marked);
-   else startAudio();break
+   if(linePlaying()||!audio.paused)stop();
+   else {practice.stop();startAudio()}
+   break
  }
 }
 function report(e){console.error(e);if(dialog.open&&$('#issue'))$('#issue').textContent=e.message;else toast(e.name==='Error'?e.message:ui('storageError'))}
