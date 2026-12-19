@@ -273,6 +273,7 @@ function compare(key){
  startLine(i,key);
 }
 
+const gapChoices=()=>({'0':ui('none'),'2':ui('twoSec'),'4':ui('fourSec'),'6':ui('sixSec')});
 function settings(){
  const y=dialog.open?dialog.scrollTop:0;
  showSheet(ui('settings'),`${group('ui',ui('interface'),interfaceLanguages)}
@@ -284,7 +285,7 @@ function settings(){
  ${calibrationButton()}
  ${group('speed',ui('speed'),{'0.75':speedLabel('0.75'),'0.9':speedLabel('0.9'),'1':speedLabel('1')})}
  ${group('loops',ui('repeats'),{'1':ui('once'),'3':ui('three'),inf:ui('repeat')})}
- ${group('gap',ui('gap'),{'0':ui('none'),'2':ui('twoSec'),'4':ui('fourSec'),'6':ui('sixSec')})}
+ ${group('gap',ui('gap'),gapChoices())}
  ${group('follow',ui('follow'),{yes:ui('on'),no:ui('off')})}
  <h3>${ui('view')}</h3>${group('theme',ui('theme'),{auto:ui('system'),light:ui('light'),dark:ui('dark')})}
  ${button('help',ui('setup'),icon('info',17)+ui('setup'),'link')}`);
@@ -386,20 +387,25 @@ function choose(s,restore=false){
 }
 function repeatControls(){
  if(prefs.mode!=='learn')return '';
- const label=ui('repeats');
- return `<div class="repeatRow"><span>${icon('repeat',16)}${label}</span>
-  <div class="seg" role="group" aria-label="${label}">
-  ${[['1','1','once'],['3','3','three'],['inf','∞','repeat']].map(([value,text,key])=>
-    button('plays:'+value,ui(key),text,prefs.loops===value?'chosen':'',
-     'id="plays-'+value+'" aria-pressed="'+(prefs.loops===value)+'"')).join('')}
-  </div></div>`;
+ function buttons(action,label,selected,choices){
+  return `<div class="repeatGroup"><span>${label}</span>
+   <div class="seg" role="group" aria-label="${label}">
+   ${choices.map(([value,text,title])=>button(action+':'+value,title,text,selected===value?'chosen':'',
+    'id="'+action+'-'+value+'" aria-pressed="'+(selected===value)+'"')).join('')}
+   </div></div>`;
+ }
+ const counts=[['1','1',ui('once')],['3','3',ui('three')],['inf','∞',ui('repeat')]];
+ const gaps=Object.entries(gapChoices()).map(([value,title])=>[value,value==='0'?ui('zeroSec'):title,title]);
+ return `<div class="repeatRow">${buttons('plays',ui('repeats'),prefs.loops,counts)}
+  ${buttons('gap',ui('gap'),prefs.gap,gaps)}</div>`;
 }
-function refreshRepeats(){
- for(const value of ['1','3','inf']){
-  const b=$('#plays-'+value);
+function refreshRepeats(key){
+ const gap=key==='gap';
+ for(const value of gap?Object.keys(gapChoices()):['1','3','inf']){
+  const b=$('#'+(gap?'gap':'plays')+'-'+value);
   if(!b)continue;
-  b.classList.toggle('chosen',prefs.loops===value);
-  b.setAttribute('aria-pressed',String(prefs.loops===value));
+  b.classList.toggle('chosen',prefs[key]===value);
+  b.setAttribute('aria-pressed',String(prefs[key]===value));
  }
 }
 function player(){
@@ -713,8 +719,9 @@ function changePref(k,v){
  const continueLine=k==='mode'&&v==='listen'&&linePlaying();
  if(k==='mode'&&v==='listen'&&practice.active)practice.stop();
  prefs[k]=v;remember();applyTheme();
- if(k==='loops'){practice.plays(playCount());refreshRepeats()}
- if(k==='gap'&&practice.active)practice.active.gap=+v;
+ if(k==='loops')practice.plays(playCount());
+ if(k==='gap')practice.setGap(+v);
+ if(k==='loops'||k==='gap')refreshRepeats(k);
  if(continueLine)startAudio();
  if(k==='ui'){
    // Keep playback, expanded notes, temporary hints and the reading position intact.
@@ -807,6 +814,7 @@ async function handle(source,action){
   }
   case 'mode':changePref('mode',prefs.mode==='listen'?'learn':'listen');toast(prefs.mode==='listen'?ui('continueToast'):ui('lineToast'));break;
   case 'plays':changePref('loops',v);break;
+  case 'gap':changePref('gap',v);break;
   case 'speed':changePref('speed',({'1':'0.75','0.75':'0.9','0.9':'1'})[prefs.speed]);break;
   case 'prev':move(-1);break;
   case 'next':move(1);break;

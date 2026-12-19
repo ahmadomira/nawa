@@ -114,16 +114,28 @@ function createPracticePlayer(media,notify,done,failed){
   media.currentTime=state.sliced?0:state.start;
   resume();
  }
+ function scheduleRepeat(item){
+  clearTimeout(repeatTimer);
+  const remaining=Math.max(0,item.gap*1000-(performance.now()-item.waitStart));
+  repeatTimer=setTimeout(()=>{
+   repeatTimer=null;
+   if(state===item)restart();
+  },remaining);
+ }
+ function setGap(seconds){
+  if(!state||state.preview||state.gap===seconds)return;
+  state.gap=seconds;
+  // Changing the pause mid-wait counts the time already spent waiting.
+  if(repeatTimer!==null)scheduleRepeat(state);
+ }
  function finish(){
   if(!state||repeatTimer!==null)return;
   const item=state;
   media.pause();cancelAnimationFrame(raf);
   item.completed++;
   if(--item.remaining>0){
-   repeatTimer=setTimeout(()=>{
-    repeatTimer=null;
-    if(state===item)restart();
-   },item.gap*1000);
+   item.waitStart=performance.now();
+   scheduleRepeat(item);
    notify();
   }else{
    clear();done(item,item.end,true);
@@ -167,5 +179,5 @@ function createPracticePlayer(media,notify,done,failed){
  function speed(value){
   if(state){state.speed=value;media.defaultPlaybackRate=media.playbackRate=value}
  }
- return {load,start,stop,speed,plays,position,playing,get active(){return state},get availability(){return availability}};
+ return {load,start,stop,speed,plays,setGap,position,playing,get active(){return state},get availability(){return availability}};
 }

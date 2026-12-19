@@ -22,6 +22,7 @@ The **Song / Line** switch controls what happens when you tap a lyric. New insta
 
 - In **Song**, tap a lyric to play from its original timestamp and continue through the track.
 - In **Line**, choose **1**, **3** or **∞** in the bottom player, then tap a lyric. The count is the total number of plays. Change it while listening to extend a practice session or finish after the current pass. Choosing **1** during a gap cancels the next repeat. The selection stays in effect for the next line.
+- Beside the count, set **Pause between repeats** to **0**, **2**, **4** or **6** seconds. Changing it during a pause counts the time already spent waiting. The player and Settings share the same saved value.
 - Switch to **Song** while a line is playing to continue from that exact point. If playback is stopped, press the center button to play the song from the displayed position. Tap the lyric itself to practice it again.
 
 ## Line calibration
