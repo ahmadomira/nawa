@@ -1,7 +1,7 @@
 // Fixed song format. Only read expected root entries, never write paths to disk.
 'use strict';
 const Archive=(()=>{
- const parts=['metadata','lyrics','translations','pronunciation','notes'];
+ const parts=['metadata','lyrics','translations','pronunciation','notes','study'];
  const utf=new TextEncoder(),read=new TextDecoder('utf-8',{fatal:true});
  const table=Uint32Array.from({length:256},(_,c)=>{
   for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);return c;
@@ -12,13 +12,35 @@ const Archive=(()=>{
  const str=(s,max=500)=>typeof s==='string'&&s.trim()&&s.length<=max;
  function validate(song){
   const {metadata:m,lyrics:lines,translations:t,pronunciation:p,notes}=song;
-  assert(m?.version===1&&id(m.id)&&[m.name,m.title,m.artist,m.dialect].every(v=>str(v,128))&&str(m.summary?.ru,6000)&&str(m.summary.en,6000),ui('version'));
-  assert(Array.isArray(lines)&&lines.length&&lines.length<=1000&&t&&p&&notes);
+  const legacy=m?.version===1;
+  assert((legacy||(m?.version===2&&['en','ru'].includes(m.source)))&&id(m.id)&&str(m.title,128)&&str(m.artist,128),ui('version'));
+  if(!legacy){
+   assert(m.name==null||str(m.name,128),ui('version'));
+   song.pronunciation??={};song.notes??={};
+  }
+  const study=song.study;
+  if(study!==undefined){
+   assert(study&&typeof study==='object'&&!Array.isArray(study),ui('badNotes'));
+   for(const [lang,guide] of Object.entries(study)){
+    assert(['en','ru'].includes(lang)&&(legacy||lang===m.source)&&guide&&typeof guide.entries==='object'&&guide.entries,ui('badNotes'));
+    if(guide.summary!=null)assert(str(guide.summary,6000),ui('badNotes'));
+    for(const [key,e] of Object.entries(guide.entries)){
+     assert(id(key)&&e&&typeof e==='object'&&(!e.phrase||str(e.phrase))&&(!e.ar||str(e.ar,4000))&&(!e.reading||str(e.reading,1000)),ui('badNotes'));
+     if(e.voice!=null)assert(str(e.voice,300000)&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.voice)&&e.voice.length%4===0,ui('badNotes'));
+    }
+   }
+  }
+  if(legacy)assert([m.name,m.title,m.artist,m.dialect].every(v=>str(v,128))&&str(m.summary?.ru,6000)&&str(m.summary.en,6000),ui('version'));
+  assert(Array.isArray(lines)&&lines.length&&lines.length<=1000&&t&&(!legacy||(p&&notes)));
   let prev=-1;
   for(const l of lines){
    const k=l.key;
-   assert(id(k)&&str(l.ar)&&typeof l.section==='string'&&l.section.length<=100&&str(t[k]?.ru)&&str(t[k].en)&&str(p[k]?.cyr)&&str(p[k].lat),ui('missing'));
-   if(l.note)assert(id(l.note)&&str(notes[l.note]?.phrase)&&str(notes[l.note].ru,4000)&&str(notes[l.note].en,4000),ui('badNotes'));
+   if(l.sectionAr!=null)assert(typeof l.sectionAr==='string'&&l.sectionAr.length<=100,ui('missing'));
+   if(!legacy){
+    assert(id(k)&&str(l.text)&&str(t[k]?.ar)&&(!l.section||str(l.section,100)),ui('missing'));
+    if(p?.[k]?.ar!=null)assert(str(p[k].ar,1000),ui('missing'));
+   }else assert(id(k)&&!Object.hasOwn(l,'text')&&str(l.ar)&&typeof l.section==='string'&&l.section.length<=100&&str(t[k]?.ru)&&str(t[k].en)&&str(p[k]?.cyr)&&str(p[k].lat),ui('missing'));
+   if(legacy&&l.note)assert(id(l.note)&&str(notes[l.note]?.phrase)&&str(notes[l.note].ru,4000)&&str(notes[l.note].en,4000),ui('badNotes'));
    if(l.start===null&&l.end===null)continue;
    assert(Number.isFinite(l.start)&&Number.isFinite(l.end)&&l.start>=prev&&l.start>=0&&l.end-l.start>=.06&&l.end<36000,ui('badTiming'));
    prev=l.end;
@@ -78,7 +100,7 @@ const Archive=(()=>{
  async function pack(song){
   validate(song);
   const all=[],dir=[];let offset=0;
-  for(const k of [...parts,...(song.audio?['audio']:[])]){
+  for(const k of [...parts.filter(key=>song[key]!=null),...(song.audio?['audio']:[])]){
    const n=utf.encode(k==='audio'?'audio.mp3':k+'.json');
    const b=k==='audio'?new Uint8Array(await song.audio.arrayBuffer()):utf.encode(JSON.stringify(song[k],null,2));
    const h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));

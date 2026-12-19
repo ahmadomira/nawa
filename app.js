@@ -6,29 +6,30 @@ const button=(a,title,inner,cl='circle',attrs='')=>`<button type="button" class=
 const fold=(k,t,i,c)=>button(k,t,icon(i),c);
 const standalone=location.protocol==='file:'||!!window.privateLibrary;
 const storeName='nawa:v1:'+location.pathname.replace(/index\.html$/,'');
-const defaults={ui:'ru',language:'ru',pron:'cyr',mode:'listen',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
+const defaults={ui:'ru',study:'ar',enView:'translated',ruView:'translated',voice:'device',language:'ru',pron:'cyr',mode:'listen',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
 let prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storeName)||'{}'))}catch{}
 prefs.clipSettings=LineClips.settings(prefs.clipSettings);
 prefs.clipBySong=Object.fromEntries(Object.entries(prefs.clipBySong||{}).map(([id,c])=>[id,LineClips.settings(c)]));
 let songs=[],song=null,db=null,page='text',filter=false,url='',toastTimer,marked=-1,frame,editing=null,offline=false;
-const interfaceLanguages={ru:'Русский',en:'English'};
+const interfaceLanguages={ru:'Русский',en:'English',ar:'العربية'};
+if(!['ar','en','ru'].includes(prefs.study))prefs.study='ar';
+for(const key of ['enView','ruView'])if(!['guided','translated','solo','recall','hear'].includes(prefs[key]))prefs[key]='translated';
 let langs,scripts;
 function applyLanguage(){
  if(!Object.hasOwn(interfaceLanguages,prefs.ui))prefs.ui='ru';
- document.documentElement.lang=prefs.ui;
+ document.documentElement.lang=prefs.ui;document.documentElement.dir=prefs.ui==='ar'?'rtl':'ltr';
  document.title='Nawa · '+ui('title');
  langs={ru:'Русский',en:'English',both:ui('bothLanguages'),off:ui('hide')};
  scripts={cyr:ui('cyr'),lat:ui('lat'),both:ui('bothScripts'),off:ui('hide')};
 }
 function interfaceSwitch(){
- const next=prefs.ui==='ru'?'en':'ru',label=interfaceLanguages[next];
- return button('switchUI:'+next,label,label,'switchUI','lang="'+next+'"')
+ return Object.keys(interfaceLanguages).filter(k=>k!==prefs.ui).map(k=>button('switchUI:'+k,interfaceLanguages[k],interfaceLanguages[k],'switchUI','lang="'+k+'"')).join('');
 }
-const speedLabel=v=>(prefs.ui==='en'?v:v.replace('.',','))+'×';
-const displayName=m=>prefs.ui==='en'&&m.nameEn||m.name;
-const artist=m=>prefs.ui==='en'&&m.artistEn||m.artist;
-const dialect=m=>localLabel(m.dialect,m.dialectEn);
+const speedLabel=v=>(prefs.ui==='ru'?v.replace('.',','):v)+'×';
+const displayName=m=>prefs.ui==='ar'?m.nameAr||m.title:prefs.ui==='en'?m.nameEn||m.name||m.title:m.name||m.title;
+const artist=m=>prefs.ui==='ar'?m.artistAr||m.artistEn||m.artist:prefs.ui==='en'&&m.artistEn||m.artist;
+const dialect=m=>m.version===2?languageName(m.source):localLabel(m.dialect,m.dialectEn);
 applyLanguage();
 const lines=()=>song?.lyrics||[];
 const currentId=()=>song?.metadata.id;
@@ -68,10 +69,117 @@ function rail(){
  $('#rail').innerHTML=`<div class="brand">${logo()}<div class="spacer"></div>${interfaceSwitch()}${fold('settings',ui('settings'),'sliders')}</div>`+library();
  $('#mobile').innerHTML=button('library',ui('songs'),logo()+icon('down',17),'brandbtn')+'<div class="spacer"></div>'+interfaceSwitch()+fold('settings',ui('settings'),'sliders');
 }
+
+const languageName=code=>ui('study'+code.toUpperCase());
+const course=()=>Study.target(song,prefs.study);
+const sourceLang=()=>Study.source(song);
+const supportsReading=()=>!!song&&course()!=='ar'&&lines().some(l=>Study.fields(song,l,course()).reading);
+const learningMode=()=>{
+ const value=prefs[course()+'View'];
+ return value==='guided'&&!supportsReading()?'translated':value;
+};
+function coursePicker(){
+ const choices=Study.options(song);
+ if(choices.length===1)return '<span class="fixedCourse">'+html(ui('studyOnly',languageName(choices[0])))+'</span>';
+ return picker('study',ui('study'),Object.fromEntries(choices.map(k=>[k,languageName(k)])));
+}
+function studyModes(){
+ const options={};
+ if(supportsReading())options.guided=ui('guided');
+ options.translated=ui('translated');
+ options.solo=ui('only',languageName(course()));
+ options.hear=ui('hearOnly');
+ options.recall=ui('recall');
+ return options;
+}
+function voiceButton(i){
+ const title=ui('speech',languageName(course()));
+ const active=spoken.active?.index===i;
+ return button('say:'+i,active?ui('clipStop'):title,icon(active?'pause':'volume',18),
+  'say'+(active?' lit':''),'aria-pressed="'+active+'"');
+}
+function updateVoice(){
+ for(const el of $$('button.say')){
+  const active=spoken.active?.index===Number(el.dataset.action.split(':')[1]);
+  el.classList.toggle('lit',active);
+  el.setAttribute('aria-pressed',String(active));el.innerHTML=icon(active?'pause':'volume',18);
+  el.title=active?ui('clipStop'):ui('speech',languageName(course()));
+  el.setAttribute('aria-label',el.title);
+ }
+}
+function say(i){
+ if(spoken.active?.index===i){spoken.stop();return}
+ const lang=course(),l=lines()[i];
+ if(lang==='ar'||!l)return;
+ const data=Study.fields(song,l,lang);
+ stop();
+ spoken.start({index:i,text:data.lesson,lang,voice:data.entry?.voice,preferPack:prefs.voice==='included',speed:+prefs.speed});
+}
+function explainText(entry){return '<p lang="ar" dir="rtl">'+html(entry.ar)+'</p>'}
+function studyLine(l,i){
+ const lang=course(),mode=learningMode(),data=Study.fields(song,l,lang);
+ const {lesson,arabic,entry,reading,original}=data;
+ const timed=song.audio&&l.start!=null;
+ const number=timed?icon('play',16,true):String(i+1).padStart(2,'0');
+ const audioButton=button('line:'+i,(timed?ui('listenLine'):ui('openLine'))+(i+1),number,'number '+(timed?'listen':''));
+ const bookmark=button('save:'+i,ui('saveLine')+(i+1),icon('saved',18,isSaved(i)), 'circle save '+(isSaved(i)?'lit':''),'aria-pressed="'+!!isSaved(i)+'"');
+ const lessonText='<div class="targetText" lang="'+lang+'" dir="ltr">'+html(lesson)+'</div>';
+ const familiar='<div class="nativeText" lang="ar" dir="rtl">'+html(arabic)+'</div>';
+ const guide=reading?'<div dir="rtl" lang="ar" class="helpReading">'+html(reading)+'</div>':'';
+ const hidden=['recall','hear','solo'].includes(mode);
+ let main,extra='';
+ switch(mode){
+  case 'recall':main=familiar;extra=lessonText;break;
+  case 'hear':main='';extra=lessonText+familiar;break;
+  case 'solo':main=lessonText;extra=familiar;break;
+  default:main=original?lessonText+(mode==='guided'?guide:'')+familiar:familiar+lessonText+(mode==='guided'?guide:'');
+ }
+ const revealLabel=ui(mode==='recall'?'answer':mode==='solo'?'meaning':'revealLine');
+ const reveal=hidden?button('uncover:'+i,revealLabel,icon('down',15)+revealLabel,'uncover','aria-expanded="false" aria-controls="hiddenLine'+i+'"'):'';
+ const note=entry?.ar?button('explain:'+i,ui('explain')+(i+1),icon('book',15)+'<bdi dir="ltr" lang="'+lang+'">'+html(entry.phrase||ui('notes'))+'</bdi>'+icon('down',13),'explain','aria-expanded="false"'):'';
+ const actions='<div class="studyActions">'+note+(reading&&mode!=='guided'?button('read:'+i,ui('showReading'),ui('showReading'),'readAid','aria-expanded="false"'):'')+'</div>';
+ const aids=actions+(reading&&mode!=='guided'?'<div class="soundAid" hidden>'+guide+'</div>':'');
+ return `<article id="line${i}" data-i="${i}" class="line studyLine${i===marked?' current':''}">
+ <div class="verse"><div class="listenStack">${song.audio?audioButton:''}${voiceButton(i)}</div><div class="words">${main}
+ ${hidden?reveal+'<div class="answerRow" id="hiddenLine'+i+'" hidden>'+extra+aids+'</div>':aids}
+ </div>${bookmark}</div>
+ ${entry?.ar?'<div class="comment" hidden>'+explainText(entry)+'</div>':''}</article>`;
+}
+function studyPage(){
+ const lang=course(),pack=song.study?.[lang],seen=new Set();
+ if(page==='sounds'){
+  const desc=lang==='en'?'الكتابة العربية تقريبية. نستخدم پ لصوت p، وڤ لصوت v، وگ لصوت g في go. استمع إلى السطر قبل قراءة الحروف، ثم جرّب تقليد الإيقاع. يتغيّر نطق بعض الكلمات في الغناء.':'استمع إلى النبرة وطول المقاطع قبل أن تقرأ. إذا ظهر رمز ´ فهو يدلّ على موضع النبر.';
+  return '<section class="summary"><h2>'+ui('guide')+'</h2><p dir="rtl" lang="ar">'+desc+'</p><p>'+ui('voiceHelp')+'</p></section>'+
+   readingGuides[lang].map(([key,examples,help])=>'<section class="detail lessonDetail"><h2 dir="ltr">'+html(key)+'</h2><bdi lang="'+lang+'" dir="ltr">'+html(examples)+'</bdi><p dir="rtl" lang="ar">'+html(help)+'</p></section>').join('');
+ }
+ const intro=pack?.summary?'<p lang="ar" dir="rtl">'+html(pack.summary)+'</p>':'';
+ return '<section class="summary"><h2>'+ui('phrase')+'</h2>'+intro+'<p>'+ui('studyHints')+'</p></section>'+
+ lines().map((l,i)=>{
+  if(seen.has(l.key))return '';
+  seen.add(l.key);
+  const {entry,lesson,arabic}=Study.fields(song,l,lang);
+  const jump=button('jump:'+i,ui('jump')+(i+1),ui('lineNo')+(i+1)+icon('right',14),'jump');
+  return `<section class="detail lessonDetail"><div>${jump}${voiceButton(i)}</div><bdi lang="${lang}" dir="ltr">${html(entry?.phrase||lesson)}</bdi>
+  ${entry?.ar?explainText(entry):'<p lang="ar" dir="rtl">'+html(arabic)+'</p>'}</section>`;
+ }).join('');
+}
+function studySettings(){
+ const courses=Object.fromEntries(Study.options(song).map(k=>[k,languageName(k)]));
+ const selector=Object.keys(courses).length===1?'<small>'+ui('studyOnly',languageName(course()))+'</small>':group('study',ui('study'),courses);
+ let result=selector+'<small>'+ui('learnHelp')+'</small>';
+ if(course()==='ar')return result;
+ return result+'<h3>'+ui('reading')+'</h3><div class="levels studyModes">'+
+  Object.entries(studyModes()).map(([k,label])=>button('pref:'+course()+'View:'+k,label,label,'level'+(learningMode()===k?' chosen':''),'aria-pressed="'+(learningMode()===k)+'"')).join('')+
+  '</div><small>'+ui('voiceHelp')+'</small>'+
+  (song?.study?.[course()]&&lines().some(l=>song.study[course()].entries[l.key]?.voice)?
+    group('voice',ui('spokenVoice'),{device:ui('device'),included:ui('included')}):'');
+}
+
+
 function lead(){
  if(!song){
   $('#hero').innerHTML=`<div class="welcome"><div class="cover">${landscape('dunes',true)}</div><h1>${ui('title')}</h1>
-   <p>${ui('welcome')}</p>
+   <p>${ui('welcome')}</p><div class="chooseCourse">${coursePicker()}</div>
    ${button('import',ui('open'),icon('folder')+ui('chooseZip'),'primary')}
    <small>${ui('source')}</small>${driveButton()}
    ${button('help',ui('setup'),ui('install'),'link')}</div>`;
@@ -80,17 +188,19 @@ function lead(){
  const m=song.metadata;
  $('#hero').innerHTML=`<div class="banner ${m.art==='night'?'night':''}">${landscape(m.art)}<div class="heading">
  <div class="over">${html(dialect(m))}</div>
- <h1>${html(displayName(m))}</h1><div class="sub">${html(artist(m))} <span>·</span> <bdi lang="ar" dir="rtl">${html(m.title)}</bdi></div>
+ <h1>${html(displayName(m))}</h1><div class="sub">${html(artist(m))} ${displayName(m)===m.title?'':'<span>·</span> <bdi dir="auto">'+html(m.title)+'</bdi>'}</div>
  </div>${button('manage',ui('manage'),icon('more',22),'circle manage')}</div>`
 }
-function picker(k,label,values){
- return `<label class="picker"><span>${label}</span><b>${html(prefs[k]==="off"?label+ui('offSuffix'):values[prefs[k]])}</b>${icon('down',14)}<select aria-label="${label}" data-pref="${k}">${Object.entries(values).map(([v,n])=>`<option value="${v}" ${prefs[k]===v?'selected':''}>${n}</option>`).join('')}</select></label>`
+function picker(k,label,values,value=prefs[k]){
+ return `<label class="picker"><span>${label}</span><b>${html(value==="off"?label+ui('offSuffix'):values[value])}</b>${icon('down',14)}<select aria-label="${label}" data-pref="${k}">${Object.entries(values).map(([v,n])=>`<option value="${v}" ${value===v?'selected':''}>${n}</option>`).join('')}</select></label>`
 }
 function controls(){
- $('#switch').innerHTML=!song?'':`<div class="navrow">${Object.entries({text:ui('lyrics'),notes:ui('notes'),sounds:ui('sounds')}).map(([key,title])=>button('page:'+key,title,title,'tab '+(page===key?'on':''),'aria-pressed="'+(page===key)+'"')).join('')}
+ $('#switch').innerHTML=!song?'':`<div class="navrow">${Object.entries({text:ui('lyrics'),notes:ui(course()==='ar'?'notes':'phrase'),sounds:ui('sounds')}).map(([key,title])=>button('page:'+key,title,title,'tab '+(page===key?'on':''),'aria-pressed="'+(page===key)+'"')).join('')}
   <div class="spacer"></div>
   ${page==='text'?button('filter',ui('savedLines'),icon('saved',19,filter),'circle '+(filter?'lit':''),'aria-pressed="'+filter+'"'):''}</div>
-  <div class="options">${page==='text'?picker('pron',ui('reading'),scripts):''}${picker('language',ui('translation'),langs)}<div class="spacer"></div>
+  <div class="options">${coursePicker()}
+  ${course()==='ar'?(page==='text'?picker('pron',ui('reading'),scripts):'')+picker('language',ui('translation'),langs):
+   page==='text'?picker(course()+'View',ui('studyMode'),studyModes(),learningMode()):''}<div class="spacer"></div>
   ${page==='text'&&!song.audio?button('attach',ui('attach'),icon('plus',15)+'MP3','attach'):''}</div>`;
 }
 function bi(obj){
@@ -106,6 +216,7 @@ function layer(obj,key,options,hiddenLabel,cls){
 }
 function isSaved(i){return prefs.marks[currentId()]?.includes(i)}
 function lineHTML(l,i){
+ if(course()!=='ar')return studyLine(l,i);
  const markedText=!!isSaved(i),note=song.notes[l.note],timed=song.audio&&l.start!=null;
  const handle=timed?icon('play',16,true):String(i+1).padStart(2,'0');
  return `<article id="line${i}" data-i="${i}" class="line${i===marked?' current':''}">
@@ -123,13 +234,15 @@ function renderContent(){
  const box=$('#content');box.innerHTML='';if(!song)return;
  if(page==='text'){
   let out=filter?'<h3>'+ui('saved')+'</h3>':'',count=0;
+  if(course()!=='ar'&&!filter)out+='<div class="listenKey">'+(song.audio?icon('play',13,true)+html(ui('originalTrack',languageName(sourceLang())))+'<i></i>':'')+icon('volume',16)+html(ui('speech',languageName(course())))+'</div>';
   lines().forEach((l,i)=>{
    if(filter&&!isSaved(i))return;
-   if(!filter&&l.section)out+='<h3>'+html(localLabel(l.section,l.sectionEn))+'</h3>';
+   const heading=prefs.ui==='ar'&&l.sectionAr||localLabel(l.section||'',l.sectionEn);
+   if(!filter&&heading)out+='<h3>'+html(heading)+'</h3>';
    out+=lineHTML(l,i);count++;
   });
   box.innerHTML=count?out:'<div class="empty">'+ui('saveHint')+'<br>'+button('filter',ui('showAll'),ui('all'),'link')+'</div>';
- }else if(page==='notes'){
+ }else if(course()!=='ar'){box.innerHTML=studyPage()}else if(page==='notes'){
   const seen=new Set();
   box.innerHTML='<section class="summary"><h2>'+ui('about')+'</h2>'+bi(song.metadata.summary)+'</section>'+lines().map((l,i)=>{
    if(!l.note||seen.has(l.note))return '';
@@ -231,7 +344,7 @@ function showComparison(){
  const {ids,which}=tuning;
  const i=ids[which];
  tuning.error='';
- $('#clipArabic').textContent=lines()[i].ar;
+ $('#clipArabic').textContent=Study.text(lines()[i]);
  $('#clipNumber').textContent=ui('lineNo')+(i+1)+ui('of')+lines().length;
  $('#clipPrev').disabled=which===0;$('#clipNext').disabled=which===ids.length-1;
  comparisonState();
@@ -250,7 +363,7 @@ function openCalibration(){
   ${!ids.length?'<small>'+ui('clipNoSong')+'</small>':`<div class="compare">
     <div class="compareNav">${button('clipMove:-1',ui('prev'),icon('prev',19),'circle','id="clipPrev"')}
     <strong id="clipNumber"></strong>${button('clipMove:1',ui('next'),icon('next',19),'circle','id="clipNext"')}</div>
-    <div id="clipArabic" lang="ar" dir="rtl"></div>
+    <div id="clipArabic" lang="${sourceLang()}" dir="auto"></div>
     <div class="compareActions">${['original','adjusted'].map(k=>button('compare:'+k,ui('clip'+k),ui('clip'+k),'comparePlay','id="compare-'+k+'"')).join('')}</div>
     <small role="status" id="previewHint"></small></div>`}
   <div class="calibrationFoot">${button('clipReset',ui('clipReset'),ui('clipReset'),'link','id="resetCalibration"')}${button('clipBack',ui('clipBack'),ui('clipBack'),'link')}</div>
@@ -277,10 +390,11 @@ const gapChoices=()=>({'0':ui('none'),'2':ui('twoSec'),'4':ui('fourSec'),'6':ui(
 function settings(){
  const y=dialog.open?dialog.scrollTop:0;
  showSheet(ui('settings'),`${group('ui',ui('interface'),interfaceLanguages)}
- <h3>${ui('reading')}</h3>
+ ${studySettings()}
+ ${course()==='ar'?`<h3>${ui('reading')}</h3>
  <div class="levels">${[ui('guided'),ui('translated'),ui('solo')].map((l,i)=>button('level:'+i,l,l,'level'+(prefs.pron===['cyr','off','off'][i]&&prefs.language===['ru','ru','off'][i]?' chosen':''))).join('')}</div>
  ${group('pron',ui('pronunciation'),scripts)}${group('language',ui('translation'),langs)}
- <small>${ui('hint')}</small>
+ <small>${ui('hint')}</small>`:''}
  <h3>${ui('player')}</h3>${group('mode',ui('onTap'),{learn:ui('oneLine'),listen:ui('continue')})}
  ${calibrationButton()}
  ${group('speed',ui('speed'),{'0.75':speedLabel('0.75'),'0.9':speedLabel('0.9'),'1':speedLabel('1')})}
@@ -322,6 +436,7 @@ function focusLine(i,follow=false){
 }
 // The dock always shows absolute time in the song, including during practice.
 let scrub=null;
+const spoken=createReaderVoice(window,$('#spoken'),updateVoice,()=>toast(ui('needsVoice')));
 const timeline=createSongTimeline(audio,refreshPlayer,()=>toast(ui('seekError')));
 const practice=createPracticePlayer($('#clip'),()=>{
  refreshPlayer();comparisonState();
@@ -357,6 +472,7 @@ function commitSeek(){
  refreshPlayer();
 }
 function startLine(i,preview=null){
+ spoken.stop();
  if(timeline.duration()&&lines()[i].start>=timeline.duration()){
   if(preview&&tuning){tuning.error=ui('badTime');comparisonState()}
   else toast(ui('badTime'));
@@ -368,7 +484,7 @@ function startLine(i,preview=null){
   remaining:preview?1:playCount()},url);
 }
 function stop(){
- practice.stop();
+ spoken.stop();practice.stop();
  audio.pause();cancelAnimationFrame(frame);refreshPlayer();
 }
 function linePlaying(){return !practice.active?.preview&&practice.playing()}
@@ -449,6 +565,7 @@ function refreshPlayer(){
  bar.setAttribute('aria-valuetext',clock(t));
 }
 function startAudio(){
+ spoken.stop();
  if(!editing)timeline.preparePlay();
  audio.playbackRate=+prefs.speed;
  audio.play().catch(e=>{if(e.name!=='AbortError'){stop();toast(ui('playError'))}});
@@ -478,9 +595,10 @@ audio.addEventListener('loadedmetadata',event=>{
  preparePractice(event);
  refreshPlayer();if(editing)syncDisplay()
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(practice.active||editing))stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(practice.active||editing||spoken.active))stop()});
 function playLine(i,single=prefs.mode==='learn',scroll=false){
  const l=lines()[i];if(!l)return;
+ if(!song.audio&&course()!=='ar'){say(i);return}
  if(!song.audio){focusLine(i);showSheet(ui('lineNo')+(i+1),`<div lang="ar" dir="rtl" class="arabic">${html(l.ar)}</div>
   <p class="phon">${html(song.pronunciation[l.key].cyr)}<br>${html(song.pronunciation[l.key].lat)}</p>
   ${bi(song.translations[l.key])}
@@ -536,9 +654,17 @@ async function prepareSongs(file,signal){
   }
  }
  if(signal?.aborted)return [];
- return batch.filter(next=>{
+ const updates=new Set(batch.filter(next=>{
   const other=songs.find(s=>s.metadata.id===next.metadata.id);
-  return !other||confirm(ui('confirmReplace',displayName(other.metadata)));
+  return other?.audio&&next.study&&Study.matches(other,next)&&JSON.stringify(other.study)!==JSON.stringify(next.study);
+ }));
+ const titles=[...updates].map(s=>displayName(s.metadata)).join(' · ');
+ const keep=updates.size&&confirm(ui('keepStudy',titles));
+ return batch.flatMap(next=>{
+  const other=songs.find(s=>s.metadata.id===next.metadata.id);
+  if(!other)return [next];
+  if(updates.has(next))return keep?[Study.merge(other,next)]:[];
+  return confirm(ui('confirmReplace',displayName(other.metadata)))?[next]:[];
  });
 }
 async function saveSongs(batch){
@@ -650,7 +776,7 @@ function align(i=0){
  showSheet(ui('sync'),`<div class="sync">
  <small>${ui('timingHelp')}</small>
  <div class="syncRow">${fold('earlier',ui('back'),'prev')}<select id="where" aria-label="${ui('lineNumber')}">${lines().map((_,n)=>'<option value="'+n+'">'+ui('lineNo')+(n+1)+ui('of')+lines().length+'</option>').join('')}</select>${fold('later',ui('forward'),'next')}</div>
- <div class="arabic" id="cue" dir="rtl" lang="ar"></div>
+ <div class="${sourceLang()==='ar'?'arabic':'targetText'}" id="cue" dir="auto" lang="${sourceLang()}"></div>
  <div class="syncRow">${fold('rewind',ui('rewind'),'prev')}<button data-action="preview" id="preview" class="primary">${ui('play')}</button><time id="now"></time></div>
  <input id="pos" type="range" max="1" step="0.01" value="0" aria-label="${ui('seek')}">
  <div class="grid2"><button data-action="in" class="level">${ui('start')}</button><button data-action="out" class="level">${ui('end')}</button>
@@ -668,7 +794,7 @@ function align(i=0){
 function showCue(i,seek=false){
  const d=editing.draft,l=d[i];if(!l)return;
  editing.index=i;editing.testEnd=null;
- $('#cue').textContent=l.ar;$('#where').value=i;$('#issue').textContent='';
+ $('#cue').textContent=Study.text(l);$('#where').value=i;$('#issue').textContent='';
  $('#start').value=l.start??'';$('#end').value=l.end??'';
  if(seek){audio.pause();audio.currentTime=l.start??d[i-1]?.end??0}
  syncDisplay()
@@ -723,20 +849,30 @@ function changePref(k,v){
  if(k==='gap')practice.setGap(+v);
  if(k==='loops'||k==='gap')refreshRepeats(k);
  if(continueLine)startAudio();
+ if(['study','enView','ruView'].includes(k)){
+   spoken.stop();
+   const anchor=$$('.line').find(l=>l.getBoundingClientRect().bottom>166);
+   const y=anchor?.getBoundingClientRect().top;
+   if(k==='study'&&page!=='text'){page='text';window.scrollTo(0,0)}
+   lead();controls();renderContent();updateRowButton();
+   if(anchor&&window.scrollY>0)window.scrollBy(0,$('#'+anchor.id).getBoundingClientRect().top-y);
+ }
  if(k==='ui'){
    // Keep playback, expanded notes, temporary hints and the reading position intact.
    const anchor=$$('#content > article, #content > section').find(el=>el.getBoundingClientRect().bottom>155);
    const y=anchor?.getBoundingClientRect().top, index=anchor&&[...$('#content').children].indexOf(anchor);
    const expanded=$$('.explain[aria-expanded=true]').map(el=>el.dataset.action);
+   const reveals=$$('.uncover[aria-expanded=true],.readAid[aria-expanded=true]').map(el=>el.dataset.action);
    const hints=$$('.reveal').map(el=>el.firstElementChild.hidden);
    $('#notice').hidden=true;
    applyLanguage();draw();
+   for(const action of reveals){const b=$('[data-action="'+action+'"]');if(b)b.click()}
    for(const action of expanded){
      const b=$('[data-action="'+action+'"]');
      if(b){b.setAttribute('aria-expanded','true');b.closest('.line').querySelector('.comment').hidden=false}
    }
    $$('.reveal').forEach((el,i)=>{if(hints[i]){el.firstElementChild.hidden=true;el.lastElementChild.hidden=false}});
-   if(anchor&&window.scrollY>0)window.scrollBy(0,$('#content').children[index].getBoundingClientRect().top-y);
+   if(anchor&&window.scrollY>0&&$('#content').children[index])window.scrollBy(0,$('#content').children[index].getBoundingClientRect().top-y);
    return
  }
  if(['pron','language','level'].includes(k)){
@@ -744,7 +880,7 @@ function changePref(k,v){
    controls();renderContent();
    if(anchor)window.scrollBy(0,$('#'+anchor.id).getBoundingClientRect().top-y);
  }
- if(k==='speed'){audio.playbackRate=+v;practice.speed(+v)}
+ if(k==='speed'){audio.playbackRate=+v;practice.speed(+v);if(spoken.active)$('#spoken').playbackRate=+v}
  if(['speed','mode'].includes(k))player();
 }
 function goTo(i){
@@ -795,6 +931,16 @@ async function handle(source,action){
   case 'example':goTo(i);if(song.audio&&lines()[i].start!=null)playLine(i,true);break;
   case 'filter':filter=!filter;controls();renderContent();window.scrollTo(0,0);break;
   case 'line':if(marked===i&&(!audio.paused||linePlaying()))stop();else playLine(i);break;
+  case 'say':say(i);break;
+  case 'read':case 'uncover':{
+   const row=$('#line'+i),el=row.querySelector(a==='read'?'.soundAid':'.answerRow');
+   el.hidden=!el.hidden;source.setAttribute('aria-expanded',!el.hidden);
+   if(a==='uncover'&&el.hidden){
+    const note=row.querySelector('.comment');
+    if(note){note.hidden=true;row.querySelector('.explain').setAttribute('aria-expanded','false')}
+   }
+   break
+  }
   case 'reveal':for(const child of source.children)child.hidden=!child.hidden;break;
   case 'explain':{
     const panel=$('#line'+i+' .comment');panel.hidden=!panel.hidden;source.setAttribute('aria-expanded',!panel.hidden);break
@@ -830,7 +976,8 @@ document.addEventListener('click',e=>{
  if(hit){handle(hit,hit.dataset.action).catch(report);return}
  const row=e.target.closest('.line');if(row&&!window.getSelection()?.toString()){
    const i=+row.dataset.i;
-   if(song.audio)playLine(i);
+   if(course()!=='ar'&&learningMode()==='hear'&&sourceLang()==='ar')say(i);
+   else if(song.audio||course()!=='ar')playLine(i);
    else{focusLine(i);const hint=row.querySelector('.explain');if(hint)hint.click()}
  }
 });
@@ -843,12 +990,19 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)
 async function boot(){
  applyTheme();
  try{db=await dbOpen();songs=(await dbOp('getAll')).map(Archive.validate)}catch{db=null;toast(ui('tempError'))}
- if(window.privateLibrary&&(!prefs.seeded||!db)){
-  for(const s of window.privateLibrary)if(!songs.some(x=>x.metadata.id===s.metadata.id)){
+ if(window.privateLibrary&&(!prefs.seededCourses||!db)){
+  for(const s of window.privateLibrary){
+   const id=s.metadata.id,other=songs.find(x=>x.metadata.id===id);
+   if(other){
+    if(s.study&&!other.study&&Study.matches(other,s))await put(Study.merge(other,s));
+    continue
+   }
+   const seed=s.metadata.seed;
+   if(db&&prefs.seeded&&(!seed||prefs[seed]))continue;
    if(s.b64){const binary=atob(s.b64);s.audio=new Blob([Uint8Array.from(binary,c=>c.charCodeAt(0))],{type:'audio/mpeg'});delete s.b64}
    await put(Archive.validate(s));
   }
-  if(db)prefs.seeded=true;
+  if(db){prefs.seeded=true;prefs.seededCourses=true}
  }
  choose(songs.find(s=>s.metadata.id===prefs.last)||songs[0]||null,true);
  if(!standalone&&'serviceWorker' in navigator){

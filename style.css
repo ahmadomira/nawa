@@ -338,3 +338,92 @@ body:has(.repeatRow) #notice{bottom:calc(202px + env(safe-area-inset-bottom))}
  .repeatRow{gap:8px;margin:0}
  .repeatGroup .seg{gap:1px}
 }
+
+/* Interface direction is independent of the language in each lyric. */
+html[dir=rtl] #rail{border-right:none;border-left:1px solid var(--hair)}
+html[dir=rtl] #dock{inset-inline-start:var(--side);inset-inline-end:0}
+html[dir=rtl] .entry,html[dir=rtl] .calibrationLink{text-align:start}
+html[dir=rtl] .banner .land,html[dir=rtl] .banner:after{inset:auto auto 0 0;transform:scaleX(-1)}
+html[dir=rtl] .heading{padding-inline-start:clamp(16px,3vw,40px);padding-inline-end:0}
+html[dir=rtl] .manage{right:auto;left:9px}
+html[dir=rtl] .sub bdi{text-align:right}
+html[dir=rtl] .privacy svg:last-child,html[dir=rtl] .sounditem svg,html[dir=rtl] .letter bdi{margin-left:0;margin-right:auto}
+html[dir=rtl] .jump{float:left}
+html[dir=rtl] .privacy svg:last-child,html[dir=rtl] .jump svg,html[dir=rtl] .calibrationLink svg:last-child{transform:scaleX(-1)}
+html[dir=rtl] :is(h1,h2,h3,.over){letter-spacing:normal}
+html[dir=rtl] :is(h3,.over,#content>h3){font-size:14px}
+html[dir=rtl] .banner h1{line-height:1.35}
+html[dir=rtl] .tab{font-size:16px}
+html[dir=rtl] :is(.phon,.trans,[lang=en],[lang=ru]){direction:ltr;unicode-bidi:isolate}
+[lang=ar][dir=rtl]{unicode-bidi:isolate}
+.logo,.transport,.timeline,.adjustBar,.compareNav,.syncRow,#pos,#driveURL,time,.calibrationLink span{direction:ltr}
+html[dir=rtl] .logo{letter-spacing:-.043em}
+.brand{padding-inline:0;gap:0}
+.brand .logo{gap:5px;font-size:26px}
+.brand .logo svg{width:29px;height:29px}
+.switchUI{padding:0 6px}
+.switchUI[lang=ar]{font-size:16px}
+.switchUI+.switchUI{position:relative}
+.switchUI+.switchUI:before{content:"";height:12px;width:1px;background:var(--hair);position:absolute;inset-inline-start:0}
+.chooseCourse{margin-bottom:20px}
+.picker:has([data-pref=study]),.fixedCourse{color:var(--cta);background:var(--soft)}
+.fixedCourse{border-radius:8px;font-size:13px;padding:7px 10px}
+.picker:has([data-pref=study]) span{display:inline}
+.options .picker{min-width:0;max-width:100%}
+.picker b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.listenKey{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:9px 0 5px;color:var(--sub);font-size:12px}
+.listenKey i{width:1px;height:12px;background:var(--hair);margin:0 5px}
+.listenKey svg:first-child{color:var(--cta)}
+.listenKey svg:last-child,.say{color:var(--accent)}
+.studyModes{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:7px;margin-bottom:12px}
+.listenStack{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0}
+.studyLine .listenStack .number,.studyLine .save{margin:0}
+.say{width:38px;height:38px;border-radius:50%;background:var(--warm);flex-shrink:0}
+.say[aria-pressed=true]{color:var(--paper);background:var(--accent)}
+.studyLine .verse{align-items:center}
+.studyLine .words{padding:0 9px}
+.targetText,.nativeText,.helpReading{text-align:center;text-wrap:pretty;overflow-wrap:anywhere}
+.targetText{font:500 clamp(20px,2.1vw,25px)/1.35 Georgia,'Times New Roman',serif;color:var(--ink);margin:4px 0}
+.nativeText{color:var(--body);font-size:clamp(21px,2vw,26px);line-height:1.55}
+.helpReading{font-size:18px;line-height:1.55;color:var(--accent);margin:7px auto}
+.studyActions{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}
+.studyActions:not(:empty){margin-top:11px}
+.studyActions .explain,.uncover,.readAid{font-size:13px;min-height:36px;border-radius:12px;padding:5px 10px;margin:0;max-width:100%}
+.studyActions .explain bdi{overflow-wrap:anywhere;min-width:0}
+.readAid,.uncover{color:var(--cta);background:var(--rail)}
+.readAid{font-size:14px}
+.uncover[aria-expanded=true] svg{transform:rotate(180deg)}
+.answerRow{margin-top:8px}
+.comment [lang=ar],.lessonDetail [lang=ar],.summary p[lang=ar]{font-size:18px;line-height:1.8;text-align:start}
+.lessonDetail bdi{display:block;color:var(--cta);font:500 23px/1.35 Georgia,serif}
+.lessonDetail h2{color:var(--accent);font-size:15px;letter-spacing:0;margin-bottom:8px}
+.lessonDetail .say{margin-inline-end:9px;margin-bottom:8px}
+#clipArabic:not([lang=ar]){font-family:Georgia,serif}
+@media(min-width:761px) and (max-width:980px){
+ .brand .logo{font-size:21px}.brand .logo svg{width:22px}
+ .brand .switchUI{font-size:12px;padding-inline:4px}.brand .circle{width:33px}
+}
+@media(max-width:760px){
+ .listenKey{font-size:11.5px}
+ .studyLine .listenStack{margin-inline-start:-6px}
+ .studyLine .save{margin-inline-end:-6px}
+ .studyLine .words{padding:0 5px}
+ .studyLine .listenStack .listen{margin:0}
+ .options{gap:6px;flex-wrap:nowrap}
+ .options .picker{padding:7px 8px;gap:4px}
+ .options .spacer{display:none}
+ .options .picker:has([data-pref=study]) span{display:inline;white-space:nowrap}
+ .options .picker:has([data-pref=study]){flex-shrink:.5}
+ .options .picker:has([data-pref$=View]) span{display:none}
+ .options:has([data-pref=pron]) .picker:has([data-pref=study]) span{display:none}
+ .options:has([data-pref=pron]) .picker:has([data-pref=study]):before{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:var(--cta)}
+ html[dir=rtl] .options:has([data-pref=pron]) .picker:has([data-pref=study]) span{display:inline}
+ html[dir=rtl] .options:has([data-pref=pron]) .picker:has([data-pref=study]):before{display:none}
+ html[dir=rtl] .listenKey{font-size:13px}
+}
+@media(max-width:380px){
+ .listenKey i{display:none}.listenKey{gap:3px;font-size:10px}
+ .options{gap:4px}.options .picker{padding-inline:6px;font-size:12px}
+ .options .picker svg{width:12px}
+ .studyActions .explain{gap:4px}
+}
