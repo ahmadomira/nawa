@@ -32,32 +32,49 @@ const Archive=(()=>{
   finally{await stream.cancel().catch(()=>{})}
   assert(offset===size);return out;
  }
- async function unpack(file){
+ async function decode(file,allowCollection){
   assert(file.size<=80*1024*1024,ui('size'));
   const raw=await file.arrayBuffer(),bytes=new Uint8Array(raw),d=new DataView(raw);
   const u=i=>d.getUint16(i,true),v=i=>d.getUint32(i,true);
   let end=bytes.length-22;
   while(end>=0&&end>=bytes.length-65557&&v(end)!==0x06054b50)end--;
-  assert(end>=0&&v(end)===0x06054b50&&u(end+10)<=40&&u(end+4)===0);
-  let pos=v(end+16);const song={},seen=new Set();
+  assert(end>=0&&v(end)===0x06054b50&&u(end+10)<=100&&u(end+4)===0);
+  let pos=v(end+16);const song={},seen=new Set(),nested=[];let total=0;
   for(let i=0;i<u(end+10);i++){
    assert(v(pos)===0x02014b50);
    const name=read.decode(bytes.subarray(pos+46,pos+46+u(pos+28)));
    const size=v(pos+24),packed=v(pos+20),mode=u(pos+10),hash=v(pos+16),off=v(pos+42),flag=u(pos+8);
    pos+=46+u(pos+28)+u(pos+30)+u(pos+32);
+   // A collection holds intact Nawa ZIP files, optionally under a top-level folder.
+   if(name.split('/').some(s=>s.startsWith('.')||s==='__MACOSX'))continue;
+   const child=/^(?:[^/\\]+\/)?[^/\\]+\.zip$/i.test(name);
+   if(child)assert(allowCollection&&nested.length<40,ui('collectionError'));
    const audio=name==='audio.mp3',key=name.replace(/\.json$/,'');
-   if(!audio&&(!name.endsWith('.json')||!parts.includes(key)))continue;
-   assert(!seen.has(name)&&!(flag&1)&&[0,8].includes(mode)&&size>0&&size<=(audio?75:2)*1024*1024&&v(off)===0x04034b50);
+   if(!child&&!audio&&(!name.endsWith('.json')||!parts.includes(key)))continue;
+   total+=size;
+   assert(total<=80*1024*1024,ui('size'));
+   assert(!seen.has(name)&&!(flag&1)&&[0,8].includes(mode)&&size>0&&size<=(child?80:audio?75:2)*1024*1024&&v(off)===0x04034b50);
    seen.add(name);
    const begin=off+30+u(off+26)+u(off+28);assert(begin+packed<=end);
    let data=bytes.subarray(begin,begin+packed);
    if(mode===8)data=await inflate(data,size);
    assert(data.length===size&&crc(data)===hash,ui('corrupt'));
-   if(audio)song.audio=new Blob([data],{type:'audio/mpeg'});
+   if(child)nested.push(new Blob([data],{type:'application/zip'}));
+   else if(audio)song.audio=new Blob([data],{type:'audio/mpeg'});
    else song[key]=JSON.parse(read.decode(data));
   }
-  return validate(song);
+  if(!nested.length)return [validate(song)];
+  assert(!Object.keys(song).length,ui('collectionError'));
+  const all=[],ids=new Set();
+  for(const archive of nested){
+   const item=await unpack(archive);
+   assert(!ids.has(item.metadata.id),ui('collectionError'));
+   ids.add(item.metadata.id);all.push(item);
+  }
+  return all;
  }
+ async function unpack(file){return (await decode(file,false))[0]}
+ async function unpackMany(file){return decode(file,true)}
  async function pack(song){
   validate(song);
   const all=[],dir=[];let offset=0;
@@ -76,5 +93,5 @@ const Archive=(()=>{
   last.setUint32(12,dir.reduce((a,b)=>a+b.byteLength,0),true);last.setUint32(16,offset,true);
   return new Blob([...all,...dir,last],{type:'application/zip'});
  }
- return {unpack,pack,validate};
+ return {unpack,unpackMany,pack,validate};
 })();

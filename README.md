@@ -1,6 +1,6 @@
 # Nawa
 
-A Russian-language reader for learning Arabic through songs. Personal project. All rights reserved.
+A Russian and English reader for learning Arabic through songs. Personal project. All rights reserved.
 
 The web app starts with an empty library. It has no backend, analytics, dependencies, or built-in song collection. Private packages belong in Files or iCloud Drive. Never commit your music, packages or personal exports to this repository.
 
@@ -15,6 +15,12 @@ Tap **English** or **Русский** beside the settings icon. You can also cho
 3. Tap **Nawa** to switch songs. Check for **Available offline** or **Доступно офлайн** and test a fresh launch in airplane mode. Retain the original packages as backups. A new browser, a different origin, or cleared storage may require reimporting.
 4. Tap a line's play button to practice. Switch **Line** to **Song** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
 5. The cover menu opens timing edits and ZIP export. After edits, save a new ZIP to Files. Importing another package with the same id replaces its audio and timestamps after confirmation. Bookmarks and preferences stay on the device.
+
+## One-time import
+
+Choose one Nawa ZIP or a collection in Files. A collection is a single ZIP containing intact song ZIPs, optionally inside one folder. Use a maximum of 40 songs and 80 MiB total. The reader checks the whole collection before writing it to local storage, and asks before replacing an existing song.
+
+**Paste iCloud link** tries a shared iCloud Drive file through Apple alone. It uses no credentials, proxy, or stored link. Apple may restrict cross-origin access, change how links work, or require sign-in. In that case, open the link in iCloud and select the downloaded ZIP in Files. Folder links require selecting the files. Private files do not need to be made public. The standalone HTML copy has local file import only.
 
 ## Adding a package
 

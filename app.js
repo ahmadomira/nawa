@@ -60,7 +60,7 @@ function library(){
  return `<div class="railTitle"><h2>${ui('songs')}</h2><span>${songs.length}</span></div>
  ${songs.map((s,i)=>{const m=s.metadata;return button('song:'+i,displayName(m),
  `<span class="album">${landscape(m.art,true)}</span><span class="label"><strong>${html(displayName(m))}</strong><small>${html(artist(m))}</small></span>${s===song?icon('sync',19):''}`,'entry'+(s===song?' selected':''))}).join('')}
- ${button('import',ui('add'),icon('plus',18)+ui('add'),'add')}
+ ${button('import',ui('add'),icon('plus',18)+ui('add'),'add')}${driveButton()}
  <div class="spacer"></div>${privacy()}`
 }
 function rail(){
@@ -72,7 +72,7 @@ function lead(){
   $('#hero').innerHTML=`<div class="welcome"><div class="cover">${landscape('dunes',true)}</div><h1>${ui('title')}</h1>
    <p>${ui('welcome')}</p>
    ${button('import',ui('open'),icon('folder')+ui('chooseZip'),'primary')}
-   <small>${ui('source')}</small>
+   <small>${ui('source')}</small>${driveButton()}
    ${button('help',ui('setup'),ui('install'),'link')}</div>`;
   return;
  }
@@ -186,7 +186,7 @@ function manage(){
 }
 function help(){
  showSheet(ui('setup'),`<h3>${ui('iphone')}</h3><p>${ui('iphoneHelp')}</p>
- <h3>${ui('songs')}</h3><p>${ui('addHelp')}</p>
+ <h3>${ui('songs')}</h3><p>${ui('addHelp')}</p>${standalone?'':'<p>'+ui('driveHelp')+'</p>'}
  <h3>${ui('listening')}</h3><p>${ui('listenHelp')}</p>
  <h3>${ui('offlineHeading')}</h3><p>${standalone?ui('localHelp'):offline?ui('cached'):ui('onlineHelp')}</p>
  <p>${db?ui('deviceHelp'):ui('sessionHelp')} ${ui('privacy')}</p>
@@ -333,20 +333,118 @@ async function attach(file){
  await put(updated);choose(updated);
  if(!updated.lyrics.some(l=>l.start!=null))align(0);else toast(ui('addedAudio'))
 }
+// A collection is validated and committed as one unit. No share links enter storage.
+async function prepareSongs(file,signal){
+ const batch=await Archive.unpackMany(file);
+ for(const next of batch){
+  if(signal?.aborted)return [];
+  if(next.audio){
+   const duration=await checkTrack(next.audio);
+   if(next.lyrics.some(l=>l.end>duration+.1))throw Error(ui('tooLong'));
+  }
+ }
+ if(signal?.aborted)return [];
+ return batch.filter(next=>{
+  const other=songs.find(s=>s.metadata.id===next.metadata.id);
+  return !other||confirm(ui('confirmReplace',displayName(other.metadata)));
+ });
+}
+async function saveSongs(batch){
+ if(!batch.length)return;
+ if(db)await new Promise((ok,fail)=>{
+  const tx=db.transaction('songs','readwrite');
+  tx.oncomplete=()=>ok();
+  tx.onabort=()=>fail(tx.error||Error(ui('storageError')));
+  try{for(const next of batch)tx.objectStore('songs').put(next)}
+  catch(e){tx.abort();fail(e)}
+ });
+ for(const next of batch){
+  const i=songs.findIndex(s=>s.metadata.id===next.metadata.id);
+  if(i===-1)songs.push(next);else songs[i]=next;
+ }
+}
+function imported(batch){
+ if(!batch.length)return;
+ choose(batch[0]);
+ try{navigator.storage?.persist?.().catch(()=>{})}catch{}
+ toast(db?ui('driveSaved',batch.length):ui('session'));
+}
 async function importFiles(list){
- let last,errors=[];
+ const added=[],errors=[];
  for(const file of list){
   try{
-   const next=await Archive.unpack(file);
-   const other=songs.find(s=>s.metadata.id===next.metadata.id);
-   if(other&&!confirm(ui('confirmReplace',displayName(other.metadata))))continue;
-   if(next.audio){const duration=await checkTrack(next.audio);if(next.lyrics.some(l=>l.end>duration+.1))throw Error(ui('tooLong'))}
-   await put(next);last=next;
+   const batch=await prepareSongs(file);
+   await saveSongs(batch);added.push(...batch);
   }catch(e){errors.push(file.name+' · '+(e.name==='Error'?e.message:ui('needZip')))}
  }
- if(last){choose(last);try{navigator.storage?.persist?.().catch(()=>{})}catch{}}
+ imported(added);
  if(errors.length)showSheet(ui('badImport'),errors.map(e=>'<p>'+html(e)+'</p>').join(''));
- else if(last)toast(db?ui('added'):ui('session'))
+}
+let driveRequest;
+function cancelDrive(){
+ if(driveRequest){driveRequest.abort();driveRequest=null}
+ const input=$('#driveURL');
+ if(input)input.value='';
+ $('#driveOpen')?.removeAttribute('href');
+}
+function driveButton(){
+ return standalone?'':button('drive',ui('driveLink'),icon('link',17)+ui('driveLink'),'link driveLink')
+}
+function drivePanel(){
+ showSheet(ui('driveTitle'),`<div class="drivePanel">
+ <p>${ui('driveIntro')}</p>
+ <label class="driveField">${ui('driveTitle')}<input type="url" id="driveURL" dir="ltr" inputmode="url" maxlength="8192" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.icloud.com/iclouddrive/…"></label>
+ ${button('downloadLink',ui('driveGo'),icon('download',18)+ui('driveGo'),'primary','id="driveGo"')}
+ <div id="driveStatus" role="status" aria-live="polite"></div>
+ <a id="driveOpen" hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${ui('driveOpen')}</a>
+ <small>${ui('driveTip')}</small>
+ ${button('import',ui('driveFiles'),icon('folder')+ui('driveFiles'),'listbtn')}
+ </div>`);
+ const input=$('#driveURL');
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#driveGo').click()}};
+ input.oninput=()=>{
+  const link=Drive.parse(input.value),open=$('#driveOpen');
+  open.hidden=!link?.id;
+  if(link?.id)open.href=link.url.href;else open.removeAttribute('href');
+  $('#driveStatus').textContent='';
+ };
+ input.focus();
+}
+async function importLink(){
+ if(driveRequest)return;
+ const input=$('#driveURL'),go=$('#driveGo'),status=$('#driveStatus');
+ function progress(text){status.textContent=text;delete status.dataset.error}
+ function error(text){status.textContent=text;status.dataset.error=''}
+ const link=Drive.parse(input.value);
+ if(!link){error(ui('driveBad'));return}
+ if(!db){error(ui('sessionHelp'));return}
+ const request=new AbortController();
+ driveRequest=request;go.disabled=true;input.readOnly=true;
+ const timer=setTimeout(()=>request.abort(),60000);
+ let downloaded=false;
+ try{
+  const blob=await Drive.download(link,request.signal,progress);
+  clearTimeout(timer);
+  if(request.signal.aborted)return;
+  downloaded=true;progress(ui('driveChecking'));
+  const batch=await prepareSongs(blob,request.signal);
+  if(request.signal.aborted)return;
+  if(!batch.length){dismiss();return}
+  progress(ui('driveSaving'));
+  await saveSongs(batch);
+  if(driveRequest===request){cancelDrive();imported(batch)}
+  else rail();
+ }catch(e){
+  if(driveRequest!==request)return;
+  if(request.signal.aborted)error(ui('driveTimeout'));
+  else if(e.name==='Error')error(e.message);
+  else if(e.name==='QuotaExceededError')error(ui('storageError'));
+  else error(ui(downloaded?'needZip':'driveUnavailable'));
+ }finally{
+  clearTimeout(timer);
+  if(driveRequest===request)driveRequest=null;
+  go.disabled=false;input.readOnly=false;
+ }
 }
 async function exportSong(){
  const target=song,b=await Archive.pack(target);
@@ -418,6 +516,7 @@ async function syncAction(a){
 }
 function quitEdit(){if(editing){editing=null;stop()}}
 function dismiss(){
+ if(document.querySelector('#driveURL'))cancelDrive();
  if(editing&&JSON.stringify(editing.draft)!==JSON.stringify(lines())&&!confirm(ui('discard')))return;
  quitEdit();dialog.close()
 }
@@ -471,7 +570,9 @@ async function handle(source,action){
    break;
   case 'level':prefs.pron=i===0?'cyr':'off';prefs.language=i===2?'off':'ru';changePref('level',i);settings();break;
   case 'help':help();break;
-  case 'import':dialog.close();$('#imports').click();break;
+  case 'drive':drivePanel();break;
+  case 'downloadLink':await importLink();break;
+  case 'import':cancelDrive();dialog.close();$('#imports').click();break;
   case 'attach':dialog.close();stop();$('#track').click();break;
   case 'align':align();break;
   case 'export':await exportSong();break;
