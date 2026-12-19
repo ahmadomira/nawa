@@ -7,20 +7,20 @@ const Archive=(()=>{
   for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);return c;
  });
  function crc(data){let c=-1;for(let i=0;i<data.length;i++)c=(c>>>8)^table[(c^data[i])&255];return (~c)>>>0}
- function assert(ok,msg='Неверный формат пакета Nawa.'){if(!ok)throw new Error(msg)}
+ function assert(ok,msg=ui('invalid')){if(!ok)throw new Error(msg)}
  const id=v=>typeof v==='string'&&/^[\w-]{1,70}$/.test(v)&&!Object.hasOwn(Object.prototype,v);
  const str=(s,max=500)=>typeof s==='string'&&s.trim()&&s.length<=max;
  function validate(song){
   const {metadata:m,lyrics:lines,translations:t,pronunciation:p,notes}=song;
-  assert(m?.version===1&&id(m.id)&&[m.name,m.title,m.artist,m.dialect].every(v=>str(v,128))&&str(m.summary?.ru,6000)&&str(m.summary.en,6000),'Проверьте описание и версию песни.');
+  assert(m?.version===1&&id(m.id)&&[m.name,m.title,m.artist,m.dialect].every(v=>str(v,128))&&str(m.summary?.ru,6000)&&str(m.summary.en,6000),ui('version'));
   assert(Array.isArray(lines)&&lines.length&&lines.length<=1000&&t&&p&&notes);
   let prev=-1;
   for(const l of lines){
    const k=l.key;
-   assert(id(k)&&str(l.ar)&&typeof l.section==='string'&&l.section.length<=100&&str(t[k]?.ru)&&str(t[k].en)&&str(p[k]?.cyr)&&str(p[k].lat),'Не хватает текста, перевода или произношения.');
-   if(l.note)assert(id(l.note)&&str(notes[l.note]?.phrase)&&str(notes[l.note].ru,4000)&&str(notes[l.note].en,4000),'Проверьте пояснения.');
+   assert(id(k)&&str(l.ar)&&typeof l.section==='string'&&l.section.length<=100&&str(t[k]?.ru)&&str(t[k].en)&&str(p[k]?.cyr)&&str(p[k].lat),ui('missing'));
+   if(l.note)assert(id(l.note)&&str(notes[l.note]?.phrase)&&str(notes[l.note].ru,4000)&&str(notes[l.note].en,4000),ui('badNotes'));
    if(l.start===null&&l.end===null)continue;
-   assert(Number.isFinite(l.start)&&Number.isFinite(l.end)&&l.start>=prev&&l.start>=0&&l.end-l.start>=.06&&l.end<36000,'Проверьте начало и конец каждой строки.');
+   assert(Number.isFinite(l.start)&&Number.isFinite(l.end)&&l.start>=prev&&l.start>=0&&l.end-l.start>=.06&&l.end<36000,ui('badTiming'));
    prev=l.end;
   }
   return song;
@@ -33,7 +33,7 @@ const Archive=(()=>{
   assert(offset===size);return out;
  }
  async function unpack(file){
-  assert(file.size<=80*1024*1024,'Максимальный размер архива 80 МБ.');
+  assert(file.size<=80*1024*1024,ui('size'));
   const raw=await file.arrayBuffer(),bytes=new Uint8Array(raw),d=new DataView(raw);
   const u=i=>d.getUint16(i,true),v=i=>d.getUint32(i,true);
   let end=bytes.length-22;
@@ -52,7 +52,7 @@ const Archive=(()=>{
    const begin=off+30+u(off+26)+u(off+28);assert(begin+packed<=end);
    let data=bytes.subarray(begin,begin+packed);
    if(mode===8)data=await inflate(data,size);
-   assert(data.length===size&&crc(data)===hash,'Файл повреждён. Скачайте его ещё раз.');
+   assert(data.length===size&&crc(data)===hash,ui('corrupt'));
    if(audio)song.audio=new Blob([data],{type:'audio/mpeg'});
    else song[key]=JSON.parse(read.decode(data));
   }

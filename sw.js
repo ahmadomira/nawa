@@ -1,6 +1,6 @@
 const root = self.registration.scope;
-const prefix='nawa:'+root+':', cacheName=prefix+'1.0.4';
-const files=['./','index.html','app.js','style.css','design.js','archive.js','icon-192.png','icon-180.png','icon-512.png','manifest.webmanifest'].map(path=>new URL(path,root).href);
+const prefix='nawa:'+root+':', cacheName=prefix+'1.1.0';
+const files=['./','index.html','app.js','locale.js','style.css','design.js','archive.js','icon-192.png','icon-180.png','icon-512.png','manifest.webmanifest'].map(path=>new URL(path,root).href);
 self.addEventListener('install', e=>e.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
   await cache.addAll(files.map(u=>new Request(u,{cache:'reload'})));

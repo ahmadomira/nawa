@@ -4,17 +4,21 @@ A Russian-language reader for learning Arabic through songs. Personal project. A
 
 The web app starts with an empty library. It has no backend, analytics, dependencies, or built-in song collection. Private packages belong in Files or iCloud Drive. Never commit your music, packages or personal exports to this repository.
 
+## Interface language
+
+Tap **English** or **Русский** beside the settings icon. You can also choose the interface language at the top of Settings. Nawa starts in Russian and saves your choice on the device. Translations and reading scripts have separate controls. Notes follow the translation setting.
+
 ## iPhone
 
 1. Open the Pages address in Safari. Tap Share, Add to Home Screen, then Open as Web App.
-2. Launch from the new icon while connected. Use **Выбрать ZIP-файл** to import one or more original ZIP files from Files. Do not unzip them first.
-3. Tap **Nawa** to switch songs. Check for **Доступно офлайн** and test a fresh launch in airplane mode. Retain the original packages as backups. A new browser, a different origin, or cleared storage may require reimporting.
-4. Tap a line's play button to practice. Switch **Строка** to **Песня** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
+2. Launch from the new icon while connected. Use **Choose a ZIP file** or **Выбрать ZIP-файл** to import one or more original ZIP files from Files. Do not unzip them first.
+3. Tap **Nawa** to switch songs. Check for **Available offline** or **Доступно офлайн** and test a fresh launch in airplane mode. Retain the original packages as backups. A new browser, a different origin, or cleared storage may require reimporting.
+4. Tap a line's play button to practice. Switch **Line** to **Song** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
 5. The cover menu opens timing edits and ZIP export. After edits, save a new ZIP to Files. Importing another package with the same id replaces its audio and timestamps after confirmation. Bookmarks and preferences stay on the device.
 
 ## Adding a package
 
-Use **Сохранить пакет песни** on a local example as a template. A package is a ZIP of root-level files. Store them uncompressed for widest compatibility. Deflated entries require browser support for deflate-raw. Maximum archive size is 80 MiB, MP3 size 75 MiB and each JSON file 2 MiB.
+Use **Save song package** on a local example as a template. A package is a ZIP of root-level files. Store them uncompressed for widest compatibility. Deflated entries require browser support for deflate-raw. Maximum archive size is 80 MiB, MP3 size 75 MiB and each JSON file 2 MiB.
 
 | File | Content |
 | --- | --- |
@@ -24,6 +28,8 @@ Use **Сохранить пакет песни** on a local example as a templat
 | pronunciation.json | One object per lyric key, with cyr and lat readings |
 | notes.json | One object per note id, with phrase, ru, en |
 | audio.mp3 | Optional track, also attachable through the cover menu |
+
+Packages may supply optional strings `nameEn`, `artistEn`, and `dialectEn` in metadata and `sectionEn` on each line. These override the supplied labels in the English interface. Standard Russian section and dialect labels are translated automatically. Other imported names stay as supplied when the package has no English alternative.
 
 Use short ASCII letters, numbers, underscores and hyphens for identifiers. Give each new song a distinct id. Repeat keys to share wording, but keep a separate timing for each occurrence. Set both times to null for an unaligned line. Insert a new record in the local package to change recordings or dialects. The app expects up to 1000 non-overlapping lines.
 

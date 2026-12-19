@@ -243,3 +243,15 @@ dialog::backdrop{background:#10282466;backdrop-filter:blur(4px)}
 @media(max-height:520px) and (max-width:760px){
  #mobile{position:static}#switch{top:0;position:static}
 }
+
+/* The other interface language is always one tap away. */
+.switchUI{min-height:44px;padding:0 10px;font-size:13px;font-weight:600;color:var(--cta);border-radius:11px}
+.switchUI:hover{background:var(--soft)}
+.sheetbody>.field:first-child{margin-top:0}
+@media(min-width:761px) and (max-width:980px){
+ .brand{padding-left:2px}.brand .logo{font-size:26px;gap:6px}.brand .logo svg{width:28px}
+ .brand .switchUI{padding:0 6px}
+}
+@media(max-width:360px){
+ .navrow{gap:15px}.tab{font-size:14px}
+}

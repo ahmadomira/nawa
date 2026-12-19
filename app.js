@@ -6,12 +6,29 @@ const button=(a,title,inner,cl='circle',attrs='')=>`<button type="button" class=
 const fold=(k,t,i,c)=>button(k,t,icon(i),c);
 const standalone=location.protocol==='file:'||!!window.privateLibrary;
 const storeName='nawa:v1:'+location.pathname.replace(/index\.html$/,'');
-const defaults={language:'ru',pron:'cyr',mode:'learn',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
+const defaults={ui:'ru',language:'ru',pron:'cyr',mode:'learn',speed:'1',loops:'1',gap:'2',theme:'auto',follow:'yes',marks:{},last:'',positions:{}};
 let prefs={...defaults};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storeName)||'{}'))}catch{}
 let finishedLine=false;
 let songs=[],song=null,db=null,page='text',filter=false,url='',toastTimer,marked=-1,segment=null,gapTimer,frame,editing=null,offline=false;
-const langs={ru:'Русский',en:'English',both:'Оба',off:'Скрыть'},scripts={cyr:'Кириллица',lat:'Латиница',both:'Обе',off:'Скрыть'};
+const interfaceLanguages={ru:'Русский',en:'English'};
+let langs,scripts;
+function applyLanguage(){
+ if(!Object.hasOwn(interfaceLanguages,prefs.ui))prefs.ui='ru';
+ document.documentElement.lang=prefs.ui;
+ document.title='Nawa · '+ui('title');
+ langs={ru:'Русский',en:'English',both:ui('bothLanguages'),off:ui('hide')};
+ scripts={cyr:ui('cyr'),lat:ui('lat'),both:ui('bothScripts'),off:ui('hide')};
+}
+function interfaceSwitch(){
+ const next=prefs.ui==='ru'?'en':'ru',label=interfaceLanguages[next];
+ return button('switchUI:'+next,label,label,'switchUI','lang="'+next+'"')
+}
+const speedLabel=v=>(prefs.ui==='en'?v:v.replace('.',','))+'×';
+const displayName=m=>prefs.ui==='en'&&m.nameEn||m.name;
+const artist=m=>prefs.ui==='en'&&m.artistEn||m.artist;
+const dialect=m=>localLabel(m.dialect,m.dialectEn);
+applyLanguage();
 const lines=()=>song?.lyrics||[];
 const currentId=()=>song?.metadata.id;
 function toast(message){let box=$('#notice');box.textContent=message;box.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.hidden=true,3700)}
@@ -36,44 +53,44 @@ function applyTheme(){
  document.documentElement.dataset.theme=prefs.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):prefs.theme;
 }
 function privacy(){
- const state=!db?'Без постоянного хранилища':standalone?'Локальная версия':offline?'Доступно офлайн':'Подготовка офлайн';
- return button('help','Хранение и установка',icon('lock',15)+'<span>'+state+'</span>'+icon('right',14),'privacy')
+ const state=!db?ui('noStorage'):standalone?ui('local'):offline?ui('offline'):ui('preparing');
+ return button('help',ui('storage'),icon('lock',15)+'<span>'+state+'</span>'+icon('right',14),'privacy')
 }
 function library(){
- return `<div class="railTitle"><h2>Мои песни</h2><span>${songs.length}</span></div>
- ${songs.map((s,i)=>{const m=s.metadata;return button('song:'+i,m.name,
- `<span class="album">${landscape(m.art,true)}</span><span class="label"><strong>${html(m.name)}</strong><small>${html(m.artist)}</small></span>${s===song?icon('sync',19):''}`,'entry'+(s===song?' selected':''))}).join('')}
- ${button('import','Добавить песню',icon('plus',18)+'Добавить песню','add')}
+ return `<div class="railTitle"><h2>${ui('songs')}</h2><span>${songs.length}</span></div>
+ ${songs.map((s,i)=>{const m=s.metadata;return button('song:'+i,displayName(m),
+ `<span class="album">${landscape(m.art,true)}</span><span class="label"><strong>${html(displayName(m))}</strong><small>${html(artist(m))}</small></span>${s===song?icon('sync',19):''}`,'entry'+(s===song?' selected':''))}).join('')}
+ ${button('import',ui('add'),icon('plus',18)+ui('add'),'add')}
  <div class="spacer"></div>${privacy()}`
 }
 function rail(){
- $('#rail').innerHTML=`<div class="brand">${logo()}${fold('settings','Настройки','sliders')}</div>`+library();
- $('#mobile').innerHTML=button('library','Мои песни',logo()+icon('down',17),'brandbtn')+fold('settings','Настройки','sliders');
+ $('#rail').innerHTML=`<div class="brand">${logo()}<div class="spacer"></div>${interfaceSwitch()}${fold('settings',ui('settings'),'sliders')}</div>`+library();
+ $('#mobile').innerHTML=button('library',ui('songs'),logo()+icon('down',17),'brandbtn')+'<div class="spacer"></div>'+interfaceSwitch()+fold('settings',ui('settings'),'sliders');
 }
 function lead(){
  if(!song){
-  $('#hero').innerHTML=`<div class="welcome"><div class="cover">${landscape('dunes',true)}</div><h1>Арабский в песнях</h1>
-   <p>Откройте первую песню, чтобы читать по-арабски, слушать по строчкам и разбираться в словах.</p>
-   ${button('import','Открыть пакет песни',icon('folder')+'Выбрать ZIP-файл','primary')}
-   <small>Из «Файлов» или iCloud Drive</small>
-   ${button('help','Установка и хранение','Как установить на iPhone?','link')}</div>`;
+  $('#hero').innerHTML=`<div class="welcome"><div class="cover">${landscape('dunes',true)}</div><h1>${ui('title')}</h1>
+   <p>${ui('welcome')}</p>
+   ${button('import',ui('open'),icon('folder')+ui('chooseZip'),'primary')}
+   <small>${ui('source')}</small>
+   ${button('help',ui('setup'),ui('install'),'link')}</div>`;
   return;
  }
  const m=song.metadata;
  $('#hero').innerHTML=`<div class="banner ${m.art==='night'?'night':''}">${landscape(m.art)}<div class="heading">
- <div class="over">${html(m.dialect)}</div>
- <h1>${html(m.name)}</h1><div class="sub">${html(m.artist)} <span>·</span> <bdi lang="ar" dir="rtl">${html(m.title)}</bdi></div>
- </div>${button('manage','Управление песней',icon('more',22),'circle manage')}</div>`
+ <div class="over">${html(dialect(m))}</div>
+ <h1>${html(displayName(m))}</h1><div class="sub">${html(artist(m))} <span>·</span> <bdi lang="ar" dir="rtl">${html(m.title)}</bdi></div>
+ </div>${button('manage',ui('manage'),icon('more',22),'circle manage')}</div>`
 }
 function picker(k,label,values){
- return `<label class="picker"><span>${label}</span><b>${html(prefs[k]==="off"?label+" выкл.":values[prefs[k]])}</b>${icon('down',14)}<select aria-label="${label}" data-pref="${k}">${Object.entries(values).map(([v,n])=>`<option value="${v}" ${prefs[k]===v?'selected':''}>${n}</option>`).join('')}</select></label>`
+ return `<label class="picker"><span>${label}</span><b>${html(prefs[k]==="off"?label+ui('offSuffix'):values[prefs[k]])}</b>${icon('down',14)}<select aria-label="${label}" data-pref="${k}">${Object.entries(values).map(([v,n])=>`<option value="${v}" ${prefs[k]===v?'selected':''}>${n}</option>`).join('')}</select></label>`
 }
 function controls(){
- $('#switch').innerHTML=!song?'':`<div class="navrow">${Object.entries({text:'Текст',notes:'Разбор',sounds:'Звуки'}).map(([key,title])=>button('page:'+key,title,title,'tab '+(page===key?'on':''),'aria-pressed="'+(page===key)+'"')).join('')}
+ $('#switch').innerHTML=!song?'':`<div class="navrow">${Object.entries({text:ui('lyrics'),notes:ui('notes'),sounds:ui('sounds')}).map(([key,title])=>button('page:'+key,title,title,'tab '+(page===key?'on':''),'aria-pressed="'+(page===key)+'"')).join('')}
   <div class="spacer"></div>
-  ${page==='text'?button('filter','Избранные строки',icon('saved',19,filter),'circle '+(filter?'lit':''),'aria-pressed="'+filter+'"'):''}</div>
-  <div class="options">${page==='text'?picker('pron','Чтение',scripts):''}${picker('language','Перевод',langs)}<div class="spacer"></div>
-  ${page==='text'&&!song.audio?button('attach','Добавить MP3',icon('plus',15)+'MP3','attach'):''}</div>`;
+  ${page==='text'?button('filter',ui('savedLines'),icon('saved',19,filter),'circle '+(filter?'lit':''),'aria-pressed="'+filter+'"'):''}</div>
+  <div class="options">${page==='text'?picker('pron',ui('reading'),scripts):''}${picker('language',ui('translation'),langs)}<div class="spacer"></div>
+  ${page==='text'&&!song.audio?button('attach',ui('attach'),icon('plus',15)+'MP3','attach'):''}</div>`;
 }
 function bi(obj){
  return (prefs.language!=='en'?'<p lang="ru">'+html(obj.ru)+'</p>':'')+(['both','en'].includes(prefs.language)?'<p lang="en">'+html(obj.en)+'</p>':'')
@@ -92,87 +109,88 @@ function lineHTML(l,i){
  const handle=timed?icon('play',16,true):String(i+1).padStart(2,'0');
  return `<article id="line${i}" data-i="${i}" class="line${i===marked?' current':''}">
  <div class="verse">
- ${button('line:'+i,(timed?'Слушать строку ':'Открыть строку ')+(i+1),handle,'number '+(timed?'listen':''))}
+ ${button('line:'+i,(timed?ui('listenLine'):ui('openLine'))+(i+1),handle,'number '+(timed?'listen':''))}
  <div class="words"><div class="arabic" dir="rtl" lang="ar">${arText(l.ar)}</div>
- ${layer(song.pronunciation[l.key],'pron',scripts,'Чтение','phon')}
- ${layer(song.translations[l.key],'language',langs,'Перевод','trans')}
- ${note?button('explain:'+i,'Пояснение к строке '+(i+1),icon('book',15)+'<bdi dir="rtl" lang="ar">'+html(note.phrase)+'</bdi>'+icon('down',12),'explain','aria-expanded="false"'):''}
+ ${layer(song.pronunciation[l.key],'pron',scripts,ui('reading'),'phon')}
+ ${layer(song.translations[l.key],'language',langs,ui('translation'),'trans')}
+ ${note?button('explain:'+i,ui('explain')+(i+1),icon('book',15)+'<bdi dir="rtl" lang="ar">'+html(note.phrase)+'</bdi>'+icon('down',12),'explain','aria-expanded="false"'):''}
  </div>
- ${button('save:'+i,'В избранное · '+(i+1),icon('saved',18,markedText),'circle save '+(markedText?'lit':''),'aria-pressed="'+markedText+'"')}</div>
+ ${button('save:'+i,ui('saveLine')+(i+1),icon('saved',18,markedText),'circle save '+(markedText?'lit':''),'aria-pressed="'+markedText+'"')}</div>
  ${note?`<div class="comment" hidden>${bi(note)}</div>`:''}</article>`
 }
 function renderContent(){
  const box=$('#content');box.innerHTML='';if(!song)return;
  if(page==='text'){
-  let out=filter?'<h3>Избранное</h3>':'',count=0;
+  let out=filter?'<h3>'+ui('saved')+'</h3>':'',count=0;
   lines().forEach((l,i)=>{
    if(filter&&!isSaved(i))return;
-   if(!filter&&l.section)out+='<h3>'+html(l.section)+'</h3>';
+   if(!filter&&l.section)out+='<h3>'+html(localLabel(l.section,l.sectionEn))+'</h3>';
    out+=lineHTML(l,i);count++;
   });
-  box.innerHTML=count?out:'<div class="empty">Сохраняйте строки с помощью значка закладки.<br>'+button('filter','Показать все строки','Все строки','link')+'</div>';
+  box.innerHTML=count?out:'<div class="empty">'+ui('saveHint')+'<br>'+button('filter',ui('showAll'),ui('all'),'link')+'</div>';
  }else if(page==='notes'){
   const seen=new Set();
-  box.innerHTML='<section class="summary"><h2>О песне</h2>'+bi(song.metadata.summary)+'</section>'+lines().map((l,i)=>{
+  box.innerHTML='<section class="summary"><h2>'+ui('about')+'</h2>'+bi(song.metadata.summary)+'</section>'+lines().map((l,i)=>{
    if(!l.note||seen.has(l.note))return '';
    seen.add(l.note);const n=song.notes[l.note];
-   return `<section class="detail">${button('jump:'+i,'К строке '+(i+1),'Строка '+(i+1)+icon('right',14),'jump')}<bdi lang="ar" dir="rtl">${html(n.phrase)}</bdi>${bi(n)}</section>`
+   return `<section class="detail">${button('jump:'+i,ui('jump')+(i+1),ui('lineNo')+(i+1)+icon('right',14),'jump')}<bdi lang="ar" dir="rtl">${html(n.phrase)}</bdi>${bi(n)}</section>`
   }).join('')
  }else{
-  box.innerHTML=`<section class="summary"><h2>Как читать</h2>${bi({
+  box.innerHTML=`<section class="summary"><h2>${ui('guide')}</h2>${bi({
     ru:'В кириллице ударение отмечено знаком ´, длина гласной знаком ː. В латинице длинные гласные отмечены чертой (ā, ī, ū, ē, ō). Двойной согласный задержите чуть дольше. Нажмите на подчёркнутую букву в тексте, чтобы открыть подсказку.',
-    en:'Cyrillic marks stress with ´ and vowel length with ː. A bar marks long vowels in Latin script (ā, ī, ū, ē, ō). Hold doubled consonants a little longer. Tap a dotted Arabic letter for help.'})}
-    <strong>${html(song.metadata.dialect)}</strong>${song.metadata.verified===true?'':bi({ru:'Предварительное чтение по тексту. Произношение в песне может отличаться.',en:'The guide is based on the written lyrics. The sung pronunciation may differ.'})}</section>
-   <div class="soundlist">${sounds.map((a,i)=>button('sound:'+i,a[0]+' · '+a[1],`<b lang="ar">${a[0]}</b><span>${a[2]} · ${a[1]}</span>${icon('right',16)}`,'sounditem')).join('')}</div>`
+    en:'Cyrillic marks stress with ´ and vowel length with ː. A bar marks long vowels in Latin script (ā, ī, ū, ē, ō). Hold doubled consonants a little longer. Tap an underlined Arabic letter for help.'})}
+    <strong>${html(dialect(song.metadata))}</strong>${song.metadata.verified===true?'':bi({ru:'Предварительное чтение по тексту. Произношение в песне может отличаться.',en:'The guide is based on the written lyrics. The sung pronunciation may differ.'})}</section>
+   <div class="soundlist">${sounds.map((a,i)=>button('sound:'+i,a[0]+' · '+a[1],`<b lang="ar">${a[0]}</b><span>${a[0]==='ه'?ui('breath'):a[2]} · ${a[1]}</span>${icon('right',16)}`,'sounditem')).join('')}</div>`
  }
 }
 function draw(){applyTheme();rail();lead();controls();renderContent();player()}
 function showSheet(title,body){
- dialog.innerHTML=`<div class="sheethead"><h2 id="sheetTitle">${html(title)}</h2>${fold('close','Закрыть','close')}</div><div class="sheetbody">${body}</div>`;
+ dialog.innerHTML=`<div class="sheethead"><h2 id="sheetTitle">${html(title)}</h2>${fold('close',ui('close'),'close')}</div><div class="sheetbody">${body}</div>`;
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
 }
 function soundDetail(i){
  const a=sounds[i],index=lines().findIndex(l=>l.ar.includes(a[0]));
  const custom=song.metadata.sounds?.[a[0]];
- showSheet('Произношение',`<div class="letter"><b lang="ar">${a[0]}</b><strong>${a[2]} · ${a[1]}</strong><bdi dir="rtl" lang="ar">${a[5]}</bdi></div>${bi({ru:a[3],en:a[4]})}
- ${custom?'<h3>'+html(song.metadata.dialect)+'</h3>'+bi(custom):''}
- ${index>=0?`<h3>В этой песне</h3><div lang="ar" dir="rtl" class="arabic">${html(lines()[index].ar)}</div>${button('example:'+index,'Пример из песни',song.audio&&lines()[index].start!=null?icon('play',15,true)+'Слушать пример':'Перейти к строке','primary')}`:''}`);
+ showSheet(ui('pronunciation'),`<div class="letter"><b lang="ar">${a[0]}</b><strong>${a[0]==='ه'?ui('breath'):a[2]} · ${a[1]}</strong><bdi dir="rtl" lang="ar">${a[5]}</bdi></div>${bi({ru:a[3],en:a[4]})}
+ ${custom?'<h3>'+html(dialect(song.metadata))+'</h3>'+bi(custom):''}
+ ${index>=0?`<h3>${ui('inSong')}</h3><div lang="ar" dir="rtl" class="arabic">${html(lines()[index].ar)}</div>${button('example:'+index,ui('example'),song.audio&&lines()[index].start!=null?icon('play',15,true)+ui('playExample'):ui('goTo'),'primary')}`:''}`);
 }
 function group(key,title,choices){
- return `<div class="field"><strong>${title}</strong><div class="seg">${Object.entries(choices).sort((a,b)=>key==='speed'?Number(a[0])-Number(b[0]):0).map(([v,label])=>button('pref:'+key+':'+v,label,label,prefs[key]===v?'chosen':'','aria-pressed="'+(prefs[key]===v)+'"')).join('')}</div></div>`;
+ return `<div class="field"><strong>${title}</strong><div class="seg" role="group" aria-label="${title}">${Object.entries(choices).sort((a,b)=>key==='speed'?Number(a[0])-Number(b[0]):0).map(([v,label])=>button('pref:'+key+':'+v,label,label,prefs[key]===v?'chosen':'','aria-pressed="'+(prefs[key]===v)+'"'+(key==='ui'?' lang="'+v+'"':''))).join('')}</div></div>`;
 }
 function settings(){
  const y=dialog.open?dialog.scrollTop:0;
- showSheet('Настройки',`<h3>Чтение</h3>
- <div class="levels">${['С опорой','С переводом','Самостоятельно'].map((l,i)=>button('level:'+i,l,l,'level'+(prefs.pron===['cyr','off','off'][i]&&prefs.language===['ru','ru','off'][i]?' chosen':''))).join('')}</div>
- ${group('pron','Произношение',scripts)}${group('language','Перевод',langs)}
- <small>Коснитесь скрытой подсказки, чтобы показать её для одной строки.</small>
- <h3>Плеер</h3>${group('mode','Нажатие на строку',{learn:'Одна строка',listen:'Слушать дальше'})}
- ${group('speed','Скорость',{'0.75':'0,75×','0.9':'0,9×','1':'1×'})}
- ${group('loops','Повторы одной строки',{'1':'Один','3':'Три',inf:'Без конца'})}
- ${group('gap','Пауза между повторами',{'0':'Нет','2':'2 с','4':'4 с','6':'6 с'})}
- ${group('follow','Прокрутка за музыкой',{yes:'Вкл.',no:'Выкл.'})}
- <h3>Вид</h3>${group('theme','Оформление',{auto:'Системное',light:'Светлое',dark:'Тёмное'})}
- ${button('help','Установка и хранение',icon('info',17)+'Установка и хранение','link')}`);
+ showSheet(ui('settings'),`${group('ui',ui('interface'),interfaceLanguages)}
+ <h3>${ui('reading')}</h3>
+ <div class="levels">${[ui('guided'),ui('translated'),ui('solo')].map((l,i)=>button('level:'+i,l,l,'level'+(prefs.pron===['cyr','off','off'][i]&&prefs.language===['ru','ru','off'][i]?' chosen':''))).join('')}</div>
+ ${group('pron',ui('pronunciation'),scripts)}${group('language',ui('translation'),langs)}
+ <small>${ui('hint')}</small>
+ <h3>${ui('player')}</h3>${group('mode',ui('onTap'),{learn:ui('oneLine'),listen:ui('continue')})}
+ ${group('speed',ui('speed'),{'0.75':speedLabel('0.75'),'0.9':speedLabel('0.9'),'1':speedLabel('1')})}
+ ${group('loops',ui('repeats'),{'1':ui('once'),'3':ui('three'),inf:ui('repeat')})}
+ ${group('gap',ui('gap'),{'0':ui('none'),'2':ui('twoSec'),'4':ui('fourSec'),'6':ui('sixSec')})}
+ ${group('follow',ui('follow'),{yes:ui('on'),no:ui('off')})}
+ <h3>${ui('view')}</h3>${group('theme',ui('theme'),{auto:ui('system'),light:ui('light'),dark:ui('dark')})}
+ ${button('help',ui('setup'),icon('info',17)+ui('setup'),'link')}`);
  dialog.scrollTop=y;
 }
 function manage(){
  const count=lines().filter(l=>l.start!=null).length;
- showSheet(song.metadata.name,`<p>${lines().length} строк · ${song.audio?'С аудио':'Без аудио'} · Синхронизировано ${count}</p>
- ${button('attach','Выбрать запись',icon('music')+(song.audio?'Заменить запись':'Добавить MP3'),'listbtn')}
- ${song.audio?button('align','Синхронизация',icon('sync')+'Синхронизация строк','listbtn'):''}
- ${button('export','Сохранить ZIP',icon('download')+'Сохранить пакет песни','listbtn')}
- <small>Архив содержит текст, переводы, произношение, разбор и добавленную запись. Сохраните копию в iCloud Drive.</small>
- ${button('remove','Удалить песню',icon('trash')+'Удалить с устройства','listbtn danger')}`);
+ showSheet(displayName(song.metadata),`<p>${ui('lineCount',lines().length)} · ${song.audio?ui('withAudio'):ui('noAudio')} · ${ui('synced',count)}</p>
+ ${button('attach',ui('chooseTrack'),icon('music')+(song.audio?ui('replace'):ui('attach')),'listbtn')}
+ ${song.audio?button('align',ui('sync'),icon('sync')+ui('align'),'listbtn'):''}
+ ${button('export',ui('saveZip'),icon('download')+ui('export'),'listbtn')}
+ <small>${ui('exportHint')}</small>
+ ${button('remove',ui('delete'),icon('trash')+ui('remove'),'listbtn danger')}`);
 }
 function help(){
- showSheet('Установка и хранение',`<h3>На iPhone</h3><p>Откройте сайт в Safari. В меню «Поделиться» выберите «На экран Домой» и включите «Открывать как веб-приложение». Запустите Nawa с нового значка, пока есть интернет.</p>
- <h3>Мои песни</h3><p>Нажмите «Добавить песню» и выберите ZIP-пакет Nawa в «Файлах». Распаковывать его не нужно. Нажмите ••• на обложке для добавления записи и синхронизации.</p>
- <h3>Прослушивание</h3><p>Кнопка ▶ возле строки проигрывает её отдельно. Внизу переключитесь со «Строки» на «Песню», чтобы слушать дальше. Коснитесь подчёркнутой буквы для разбора звука.</p>
- <h3>Офлайн</h3><p>${standalone?'Это отдельная локальная копия. Установка через Safari доступна в веб-версии.':offline?'Интерфейс сохранён на устройстве.':'Для первого запуска нужно подключение к интернету. Дождитесь статуса «Доступно офлайн».'}</p>
- <p>${db?'Импортированные песни хранятся на этом устройстве.':'Хранилище недоступно. Изменения останутся только до закрытия страницы.'} Nawa не загружает песни на сервер и не синхронизирует их автоматически. Сохраните резервные копии в iCloud Drive на случай очистки хранилища.</p>
- ${button('import','Добавить песню',icon('plus')+'Добавить песню','primary')}`);
+ showSheet(ui('setup'),`<h3>${ui('iphone')}</h3><p>${ui('iphoneHelp')}</p>
+ <h3>${ui('songs')}</h3><p>${ui('addHelp')}</p>
+ <h3>${ui('listening')}</h3><p>${ui('listenHelp')}</p>
+ <h3>${ui('offlineHeading')}</h3><p>${standalone?ui('localHelp'):offline?ui('cached'):ui('onlineHelp')}</p>
+ <p>${db?ui('deviceHelp'):ui('sessionHelp')} ${ui('privacy')}</p>
+ ${button('import',ui('add'),icon('plus')+ui('add'),'primary')}`);
 }
 function clock(t=0,fine=false){
  if(!isFinite(t))t=0;
@@ -206,13 +224,13 @@ function player(){
  const dock=$('#dock');dock.hidden=!song?.audio;
  if(dock.hidden){dock.innerHTML='';return}
  dock.innerHTML=`<div class="deck">
- <div class="timeline"><time id="elapsed"></time><input type="range" min="0" max="1" step=".01" value="0" aria-label="Позиция" id="seek"><time id="duration"></time></div>
+ <div class="timeline"><time id="elapsed"></time><input type="range" min="0" max="1" step=".01" value="0" aria-label="${ui('position')}" id="seek"><time id="duration"></time></div>
  <div class="transport">
- ${button('mode','Режим воспроизведения',icon(prefs.mode==='listen'?'music':'repeat',16)+(prefs.mode==='listen'?'Песня':'Строка'),'mode')}
- ${fold('prev','Предыдущая строка','prev')}
- ${button('play','Слушать',icon('play',22,true),'bigplay','id="toggle"')}
- ${fold('next','Следующая строка','next')}
- ${button('speed','Изменить скорость',prefs.speed.replace('.',',')+'×','rate')}
+ ${button('mode',ui('mode'),icon(prefs.mode==='listen'?'music':'repeat',16)+(prefs.mode==='listen'?ui('song'):ui('line')),'mode')}
+ ${fold('prev',ui('prev'),'prev')}
+ ${button('play',ui('play'),icon('play',22,true),'bigplay','id="toggle"')}
+ ${fold('next',ui('next'),'next')}
+ ${button('speed',ui('changeSpeed'),speedLabel(prefs.speed),'rate')}
  </div></div>`;
  $('#seek').oninput=e=>{finishedLine=false;segment=null;clearTimeout(gapTimer);gapTimer=null;audio.currentTime=+e.target.value;refreshPlayer()};
  refreshPlayer()
@@ -227,20 +245,20 @@ function updateRowButton(){
   activeButton.setAttribute('aria-label',activeButton.title)
  }
  activeButton=next;
- if(next){next.innerHTML=icon('pause',16,true);next.setAttribute('aria-label','Остановить строку '+(marked+1))}
+ if(next){next.innerHTML=icon('pause',16,true);next.setAttribute('aria-label',ui('stopLine')+(marked+1))}
 }
 function refreshPlayer(){
  updateRowButton();
  if(!$('#toggle'))return;
  const paused=audio.paused&&!gapTimer,b=$('#toggle');
- if(b.dataset.paused!==String(paused)){b.dataset.paused=paused;b.innerHTML=icon(paused?'play':'pause',22,true);b.setAttribute('aria-label',paused?'Слушать':'Пауза');b.title=paused?'Слушать':'Пауза'}
+ if(b.dataset.paused!==String(paused)){b.dataset.paused=paused;b.innerHTML=icon(paused?'play':'pause',22,true);b.setAttribute('aria-label',paused?ui('play'):ui('pause'));b.title=paused?ui('play'):ui('pause')}
  const d=audio.duration||1, t=audio.currentTime;
  $('#elapsed').textContent=clock(t);$('#duration').textContent=clock(audio.duration);
  $('#seek').max=d;$('#seek').value=t;$('#seek').style.setProperty('--pos',(t/d*100)+'%')
 }
 function startAudio(){
  audio.playbackRate=+prefs.speed;
- audio.play().catch(e=>{if(e.name!=='AbortError'){stop();toast('Не удалось воспроизвести запись. Проверьте MP3.')}});
+ audio.play().catch(e=>{if(e.name!=='AbortError'){stop();toast(ui('playError'))}});
 }
 function finishSegment(){
  if(!segment||gapTimer)return;
@@ -271,12 +289,12 @@ audio.addEventListener('loadedmetadata',()=>{refreshPlayer();if(editing)syncDisp
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(segment||editing))stop()});
 function playLine(i,single=prefs.mode==='learn',scroll=false){
  const l=lines()[i];if(!l)return;
- if(!song.audio){focusLine(i);showSheet('Строка '+(i+1),`<div lang="ar" dir="rtl" class="arabic">${html(l.ar)}</div>
+ if(!song.audio){focusLine(i);showSheet(ui('lineNo')+(i+1),`<div lang="ar" dir="rtl" class="arabic">${html(l.ar)}</div>
   <p class="phon">${html(song.pronunciation[l.key].cyr)}<br>${html(song.pronunciation[l.key].lat)}</p>
   ${bi(song.translations[l.key])}
-  <small>Для прослушивания этой строки добавьте запись и отметьте её начало и конец.</small>${button('attach','Добавить MP3',icon('music',16)+'Добавить MP3','primary')}`);return}
+  <small>${ui('noTrack')}</small>${button('attach',ui('attach'),icon('music',16)+ui('attach'),'primary')}`);return}
  if(l.start==null){align(i);return}
- if(l.start>=audio.duration){toast('Метка за пределами записи. Проверьте синхронизацию.');return}
+ if(l.start>=audio.duration){toast(ui('badTime'));return}
  stop();focusLine(i,scroll);
  if(single)segment={start:l.start,end:l.end,remaining:prefs.loops==='inf'?Infinity:+prefs.loops};
  audio.currentTime=l.start;startAudio()
@@ -286,13 +304,13 @@ function move(delta){
  let j=i+delta;
  while(j>=0&&j<lines().length&&(lines()[j].start==null||(filter&&!isSaved(j))))j+=delta;
  if(!lines().some(l=>l.start!=null)){align(0);return}
- if(j>=0&&j<lines().length)playLine(j,undefined,true);else toast('Нет другой размеченной строки.')
+ if(j>=0&&j<lines().length)playLine(j,undefined,true);else toast(ui('noOther'))
 }
 function checkTrack(blob){
  return new Promise((ok,fail)=>{
   const probe=new Audio(),src=URL.createObjectURL(blob);
   function clean(){clearTimeout(timer);probe.onloadedmetadata=probe.onerror=null;probe.removeAttribute('src');URL.revokeObjectURL(src)}
-  function bad(){clean();fail(new Error('Не удалось прочитать MP3.'))}
+  function bad(){clean();fail(new Error(ui('badMp3')))}
   const timer=setTimeout(bad,15000);
   probe.onloadedmetadata=()=>{const t=probe.duration;if(!(t>0&&Number.isFinite(t)))return bad();clean();ok(t)};
   probe.onerror=bad;probe.preload='metadata';probe.src=src;
@@ -301,19 +319,19 @@ function checkTrack(blob){
 async function attach(file){
  const target=song;
  if(!file)return;
- if(!/\.mp3$/i.test(file.name)||file.size>75*1024*1024)throw Error('Нужен файл MP3 до 75 МБ.');
+ if(!/\.mp3$/i.test(file.name)||file.size>75*1024*1024)throw Error(ui('needMp3'));
  const blob=file.slice(0,file.size,'audio/mpeg'),duration=await checkTrack(blob);
  if(target!==song)return;
  const had=!!target.audio;
- if(had&&!confirm('Заменить запись и сбросить метки времени?'))return;
+ if(had&&!confirm(ui('confirmAudio')))return;
  const updated={...target,audio:blob};
  if(had){
   updated.lyrics=lines().map(l=>({...l,start:null,end:null}));
   updated.metadata={...target.metadata,verified:false};
  }
- if(updated.lyrics.some(l=>l.end>duration+.1))throw Error('Запись короче разметки.');
+ if(updated.lyrics.some(l=>l.end>duration+.1))throw Error(ui('tooShort'));
  await put(updated);choose(updated);
- if(!updated.lyrics.some(l=>l.start!=null))align(0);else toast('Запись добавлена')
+ if(!updated.lyrics.some(l=>l.start!=null))align(0);else toast(ui('addedAudio'))
 }
 async function importFiles(list){
  let last,errors=[];
@@ -321,14 +339,14 @@ async function importFiles(list){
   try{
    const next=await Archive.unpack(file);
    const other=songs.find(s=>s.metadata.id===next.metadata.id);
-   if(other&&!confirm('Заменить «'+other.metadata.name+'» вместе с записью и разметкой?'))continue;
-   if(next.audio){const duration=await checkTrack(next.audio);if(next.lyrics.some(l=>l.end>duration+.1))throw Error('Разметка длиннее записи.')}
+   if(other&&!confirm(ui('confirmReplace',displayName(other.metadata))))continue;
+   if(next.audio){const duration=await checkTrack(next.audio);if(next.lyrics.some(l=>l.end>duration+.1))throw Error(ui('tooLong'))}
    await put(next);last=next;
-  }catch(e){errors.push(file.name+' · '+(e.name==='Error'?e.message:'Нужен ZIP-пакет Nawa.'))}
+  }catch(e){errors.push(file.name+' · '+(e.name==='Error'?e.message:ui('needZip')))}
  }
  if(last){choose(last);try{navigator.storage?.persist?.().catch(()=>{})}catch{}}
- if(errors.length)showSheet('Не удалось открыть',errors.map(e=>'<p>'+html(e)+'</p>').join(''));
- else if(last)toast(db?'Песни добавлены':'Открыто только на время сеанса')
+ if(errors.length)showSheet(ui('badImport'),errors.map(e=>'<p>'+html(e)+'</p>').join(''));
+ else if(last)toast(db?ui('added'):ui('session'))
 }
 async function exportSong(){
  const target=song,b=await Archive.pack(target);
@@ -339,18 +357,18 @@ async function exportSong(){
 function align(i=0){
  stop();
  editing={draft:lines().map(l=>({...l})),index:i,testEnd:null};
- showSheet('Синхронизация',`<div class="sync">
- <small>Нажимайте «Начало» в момент вступления и «Конец» после последнего слога. Следующая строка откроется сама.</small>
- <div class="syncRow">${fold('earlier','Назад','prev')}<select id="where" aria-label="Номер строки">${lines().map((_,n)=>'<option value="'+n+'">Строка '+(n+1)+' из '+lines().length+'</option>').join('')}</select>${fold('later','Вперёд','next')}</div>
+ showSheet(ui('sync'),`<div class="sync">
+ <small>${ui('timingHelp')}</small>
+ <div class="syncRow">${fold('earlier',ui('back'),'prev')}<select id="where" aria-label="${ui('lineNumber')}">${lines().map((_,n)=>'<option value="'+n+'">'+ui('lineNo')+(n+1)+ui('of')+lines().length+'</option>').join('')}</select>${fold('later',ui('forward'),'next')}</div>
  <div class="arabic" id="cue" dir="rtl" lang="ar"></div>
- <div class="syncRow">${fold('rewind','Назад на 2 секунды','prev')}<button data-action="preview" id="preview" class="primary">Слушать</button><time id="now"></time></div>
- <input id="pos" type="range" max="1" step="0.01" value="0" aria-label="Место в записи">
- <div class="grid2"><button data-action="in" class="level">Начало</button><button data-action="out" class="level">Конец →</button>
- <input type="number" step=".001" min="0" id="start" inputmode="decimal" placeholder="Начало, с" aria-label="Начало, с">
- <input type="number" step=".001" min="0" id="end" inputmode="decimal" placeholder="Конец, с" aria-label="Конец, с">
- <button data-action="test" class="level">Проверить</button><button data-action="clear" class="level">Сбросить</button></div>
+ <div class="syncRow">${fold('rewind',ui('rewind'),'prev')}<button data-action="preview" id="preview" class="primary">${ui('play')}</button><time id="now"></time></div>
+ <input id="pos" type="range" max="1" step="0.01" value="0" aria-label="${ui('seek')}">
+ <div class="grid2"><button data-action="in" class="level">${ui('start')}</button><button data-action="out" class="level">${ui('end')}</button>
+ <input type="number" step=".001" min="0" id="start" inputmode="decimal" placeholder="${ui('startSec')}" aria-label="${ui('startSec')}">
+ <input type="number" step=".001" min="0" id="end" inputmode="decimal" placeholder="${ui('endSec')}" aria-label="${ui('endSec')}">
+ <button data-action="test" class="level">${ui('test')}</button><button data-action="clear" class="level">${ui('clear')}</button></div>
  <div id="issue" role="status"></div>
- <button data-action="commit" class="primary">Сохранить разметку</button>
+ <button data-action="commit" class="primary">${ui('commit')}</button>
  </div>`);
  $('#pos').oninput=e=>{editing.testEnd=null;audio.currentTime=+e.target.value;syncDisplay()};
  $('#where').onchange=e=>showCue(+e.target.value,true);
@@ -367,7 +385,7 @@ function showCue(i,seek=false){
 }
 function syncDisplay(){
  if(!editing||!$('#pos'))return;
- $('#preview').textContent=audio.paused?'Слушать':'Пауза';$('#now').textContent=clock(audio.currentTime,true);
+ $('#preview').textContent=audio.paused?ui('play'):ui('pause');$('#now').textContent=clock(audio.currentTime,true);
  $('#pos').max=audio.duration||1;$('#pos').value=audio.currentTime;
 }
 async function syncAction(a){
@@ -378,11 +396,11 @@ async function syncAction(a){
  if(a==='clear'){l.start=l.end=null;showCue(i)}
  if(a==='in'){l.start=t;if(l.end<=t)l.end=null;showCue(i)}
  if(a==='out'){
-  if(l.start==null||t-l.start<.06)return warn('Сначала отметьте начало строки.');
+  if(l.start==null||t-l.start<.06)return warn(ui('startFirst'));
   l.end=t;showCue(Math.min(i+1,d.length-1));if(i===d.length-1)audio.pause()
  }
  if(a==='test'){
-  if(l.start==null||l.end==null||l.end<=l.start)return warn('Проверьте обе метки.');
+  if(l.start==null||l.end==null||l.end<=l.start)return warn(ui('bothTimes'));
   editing.testEnd=l.end;audio.currentTime=l.start;startAudio()
  }
  if(a==='commit'){
@@ -390,17 +408,17 @@ async function syncAction(a){
   for(let n=0;n<d.length;n++){
    const {start,end}=d[n];if(start==null&&end==null)continue;
    if(start==null||end==null||start<prev||end-start<.06||end>audio.duration+.02){
-    showCue(n,true);return warn('Проверьте начало, конец и пересечения с предыдущей строкой.')
+    showCue(n,true);return warn(ui('overlap'))
    }
    prev=end;
   }
   const updated=Archive.validate({...song,lyrics:d});
-  await put(updated);song=updated;quitEdit();dialog.close();draw();toast(db?'Разметка сохранена':'Скачайте архив, чтобы сохранить разметку')
+  await put(updated);song=updated;quitEdit();dialog.close();draw();toast(db?ui('savedTime'):ui('saveTime'))
  }
 }
 function quitEdit(){if(editing){editing=null;stop()}}
 function dismiss(){
- if(editing&&JSON.stringify(editing.draft)!==JSON.stringify(lines())&&!confirm('Закрыть без сохранения разметки?'))return;
+ if(editing&&JSON.stringify(editing.draft)!==JSON.stringify(lines())&&!confirm(ui('discard')))return;
  quitEdit();dialog.close()
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
@@ -408,6 +426,22 @@ dialog.addEventListener('click',e=>{if(e.target===dialog&&e.clientY<dialog.getBo
 function changePref(k,v){
  if(['mode','loops','gap'].includes(k))stop();
  prefs[k]=v;remember();applyTheme();
+ if(k==='ui'){
+   // Keep playback, expanded notes, temporary hints and the reading position intact.
+   const anchor=$$('#content > article, #content > section').find(el=>el.getBoundingClientRect().bottom>155);
+   const y=anchor?.getBoundingClientRect().top, index=anchor&&[...$('#content').children].indexOf(anchor);
+   const expanded=$$('.explain[aria-expanded=true]').map(el=>el.dataset.action);
+   const hints=$$('.reveal').map(el=>el.firstElementChild.hidden);
+   $('#notice').hidden=true;
+   applyLanguage();draw();
+   for(const action of expanded){
+     const b=$('[data-action="'+action+'"]');
+     if(b){b.setAttribute('aria-expanded','true');b.closest('.line').querySelector('.comment').hidden=false}
+   }
+   $$('.reveal').forEach((el,i)=>{if(hints[i]){el.firstElementChild.hidden=true;el.lastElementChild.hidden=false}});
+   if(anchor&&window.scrollY>0)window.scrollBy(0,$('#content').children[index].getBoundingClientRect().top-y);
+   return
+ }
  if(['pron','language','level'].includes(k)){
    const anchor=$$('.line').find(l=>l.getBoundingClientRect().top>140),y=anchor?.getBoundingClientRect().top;
    controls();renderContent();
@@ -424,9 +458,17 @@ async function handle(source,action){
  if(a==='close'){dismiss();return}
  if(editing){await syncAction(a);return}
  switch(a){
-  case 'library':showSheet('Библиотека',library());break;
+  case 'library':showSheet(ui('library'),library());break;
   case 'settings':settings();break;
-  case 'pref':changePref(v,val);settings();break;
+  case 'switchUI':{
+    const parent=source.parentElement;
+    changePref('ui',v);
+    $('#'+(parent.id==='mobile'?'mobile':'rail')+' .switchUI')?.focus({preventScroll:true});
+    break
+  }
+  case 'pref':changePref(v,val);settings();
+   if(v==='ui')dialog.querySelector('[data-action="pref:ui:'+val+'"]')?.focus({preventScroll:true});
+   break;
   case 'level':prefs.pron=i===0?'cyr':'off';prefs.language=i===2?'off':'ru';changePref('level',i);settings();break;
   case 'help':help();break;
   case 'import':dialog.close();$('#imports').click();break;
@@ -453,12 +495,12 @@ async function handle(source,action){
     break
   }
   case 'remove':{
-    if(!confirm('Удалить «'+song.metadata.name+'» с устройства? Файл в iCloud останется.'))break;
+    if(!confirm(ui('confirmRemove',displayName(song.metadata))))break;
     await dbOp('delete',currentId());
     delete prefs.marks[currentId()];delete prefs.positions[currentId()];
     songs=songs.filter(s=>s!==song);choose(songs[0]||null);break
   }
-  case 'mode':changePref('mode',prefs.mode==='listen'?'learn':'listen');toast(prefs.mode==='listen'?'Нажатие продолжит песню':'Нажатие сыграет одну строку');break;
+  case 'mode':changePref('mode',prefs.mode==='listen'?'learn':'listen');toast(prefs.mode==='listen'?ui('continueToast'):ui('lineToast'));break;
   case 'speed':changePref('speed',({'1':'0.75','0.75':'0.9','0.9':'1'})[prefs.speed]);break;
   case 'prev':move(-1);break;
   case 'next':move(1);break;
@@ -469,7 +511,7 @@ async function handle(source,action){
    else startAudio();break
  }
 }
-function report(e){console.error(e);if(dialog.open&&$('#issue'))$('#issue').textContent=e.message;else toast(e.name==='Error'?e.message:'Не удалось сохранить данные. Проверьте свободное место.')}
+function report(e){console.error(e);if(dialog.open&&$('#issue'))$('#issue').textContent=e.message;else toast(e.name==='Error'?e.message:ui('storageError'))}
 document.addEventListener('click',e=>{
  const hit=e.target.closest('[data-action]');
  if(hit){handle(hit,hit.dataset.action).catch(report);return}
@@ -487,7 +529,7 @@ document.addEventListener('change',e=>{
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 async function boot(){
  applyTheme();
- try{db=await dbOpen();songs=(await dbOp('getAll')).map(Archive.validate)}catch{db=null;toast('Доступно только на время сеанса.')}
+ try{db=await dbOpen();songs=(await dbOp('getAll')).map(Archive.validate)}catch{db=null;toast(ui('tempError'))}
  if(window.privateLibrary&&(!prefs.seeded||!db)){
   for(const s of window.privateLibrary)if(!songs.some(x=>x.metadata.id===s.metadata.id)){
    if(s.b64){const binary=atob(s.b64);s.audio=new Blob([Uint8Array.from(binary,c=>c.charCodeAt(0))],{type:'audio/mpeg'});delete s.b64}
@@ -500,7 +542,7 @@ async function boot(){
   try{
    await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
    await navigator.serviceWorker.ready;offline=true;rail()
-  }catch{toast('Не удалось подготовить офлайн-режим. Откройте настройки.')}
+  }catch{toast(ui('offlineError'))}
  }
 }
 boot().catch(report);
