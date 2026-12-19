@@ -21,7 +21,14 @@ const Drive=(()=>{
   return m?{url,id:m[1]}:null;
  }
  async function request(url,signal,max,init={}){
-  const res=await fetch(url,{...init,signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+  let res;
+  try{
+   res=await fetch(url,{...init,signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+  }catch(e){
+   if(signal.aborted)throw e;
+   throw Error(ui(url===resolveURL?'driveLookupFailed':'driveTransferFailed'));
+  }
+  if([401,403,404,410].includes(res.status))throw Error(ui('driveShareRestricted'));
   if(!res.ok||!res.body)throw Error(ui('driveUnavailable'));
   if(Number(res.headers.get('Content-Length'))>max){await res.body.cancel();throw Error(ui('size'))}
   const reader=res.body.getReader(),pieces=[];let total=0;
@@ -44,6 +51,8 @@ const Drive=(()=>{
     method:'POST',body:JSON.stringify({shortGUIDs:[{value:link.id,shouldFetchRootRecord:true}]})
    });
    const result=JSON.parse(await record.text()).results?.[0];
+   if(result?.serverErrorCode)throw Error(ui('driveShareRestricted'));
+   if(result?.rootRecord&&!result.rootRecord.fields?.fileContent)throw Error(ui('driveFolder'));
    const content=result?.rootRecord?.fields?.fileContent?.value;
    if(content?.size>limit)throw Error(ui('size'));
    url=parsed(content?.downloadURL||'');
