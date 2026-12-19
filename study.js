@@ -18,7 +18,9 @@ const Study=(()=>{
   const entry=s.study?.[lang]?.entries?.[l.key];
   const lesson=original?text(l):s.translations[l.key][lang];
   const arabic=original?s.translations[l.key].ar:text(l);
-  return {lesson,arabic,entry,reading:entry?.reading||s.pronunciation?.[l.key]?.ar||'',original};
+  // Older packages may carry English respellings in either field. Keep them intact on export.
+  const reading=lang==='ru'?(entry?.reading||s.pronunciation?.[l.key]?.ar||''):'';
+  return {lesson,arabic,entry,reading,original};
  }
  function matches(a,b){
   return a.metadata.id===b.metadata.id&&source(a)===source(b)&&a.lyrics.length===b.lyrics.length&&
@@ -87,12 +89,12 @@ function createReaderVoice(win,player,notify,missing){
 const readingGuides={
  en:[
  ['p / b','park · bark','أغلق الشفتين ثم أطلق هواءً خفيفًا في أول park. في bark يبدأ الصوت باهتزاز الحنجرة. جرّب وضع يدك أمام فمك.'],
- ['v / f','very · ferry','المس الشفة السفلى بالأسنان العليا. أضف اهتزازًا في very، واكتفِ بمرور الهواء في ferry. نكتب ڤ في القراءة التقريبية.'],
- ['th','think · this','ضع طرف اللسان بين الأسنان برفق. في think يقترب الصوت من ث، وفي this من ذ.'],
+ ['v / f','very · ferry','المس الشفة السفلى بالأسنان العليا. أضف اهتزازًا في very، واكتفِ بمرور الهواء في ferry.'],
+ ['th','think · this','ضع طرف اللسان بين الأسنان برفق. مرّر الهواء في think، وأضف اهتزاز الحنجرة في this.'],
  ['i / ee','ship · sheep','في ship استرخِ وافتح الفم قليلًا. في sheep ارفع اللسان أكثر وأطِل الصوت. يختلف شكل الفم أيضًا.'],
  ['a / e','bad · bed','افتح الفم أكثر عند نطق bad. قارنها مع bed مع إبقاء اللسان في مقدمة الفم.'],
- ['-ed','worked · lived · wanted','نسمع في آخر worked صوت ت، وفي lived صوت د. بعد ت أو د يزيد مقطع قصير كما في wanted.'],
- ['-s','hopes · dreams · wishes','في hopes تسمع س، وفي dreams تسمع ز، وفي wishes تسمع مقطعًا إضافيًا قريبًا من إز.'],
+ ['-ed','worked · lived · wanted','قارن النهاية المهموسة في worked بالنهاية المجهورة في lived. بعد t أو d تضيف النهاية مقطعًا قصيرًا كما في wanted.'],
+ ['-s','hopes · dreams · wishes','قارن بين نهاية hopes المهموسة ونهاية dreams المجهورة. في wishes تضيف النهاية مقطعًا كاملًا.'],
  ['ə','about · to','الحركة الأولى في about قصيرة ومحايدة. قد تسمع حركة شبيهة بها في to عندما لا تكون الكلمة منبورة.'],
  ['I’d · I’ve','I’d go · I’ve gone','في المثال الأول اختُصرت I would إلى I’d. في الثاني اختُصرت I have إلى I’ve. ركّز على آخر صوت.'],
  ['Linking','hold on · slip up','إذا انتهت الكلمة بصامت وبدأت التالية بحركة، فجرّب وصل الصوتين كأنهما في كلمة واحدة.']

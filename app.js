@@ -12,6 +12,7 @@ try{Object.assign(prefs,JSON.parse(localStorage.getItem(storeName)||'{}'))}catch
 prefs.clipSettings=LineClips.settings(prefs.clipSettings);
 prefs.clipBySong=Object.fromEntries(Object.entries(prefs.clipBySong||{}).map(([id,c])=>[id,LineClips.settings(c)]));
 let songs=[],song=null,db=null,page='text',filter=false,url='',toastTimer,marked=-1,frame,editing=null,offline=false;
+if(prefs.enView==='guided')prefs.enView='translated';
 const interfaceLanguages={ru:'Русский',en:'English',ar:'العربية'};
 if(!['ar','en','ru'].includes(prefs.study))prefs.study='ar';
 for(const key of ['enView','ruView'])if(!['guided','translated','solo','recall','hear'].includes(prefs[key]))prefs[key]='translated';
@@ -73,7 +74,7 @@ function rail(){
 const languageName=code=>ui('study'+code.toUpperCase());
 const course=()=>Study.target(song,prefs.study);
 const sourceLang=()=>Study.source(song);
-const supportsReading=()=>!!song&&course()!=='ar'&&lines().some(l=>Study.fields(song,l,course()).reading);
+const supportsReading=()=>!!song&&course()==='ru'&&lines().some(l=>Study.fields(song,l,'ru').reading);
 const learningMode=()=>{
  const value=prefs[course()+'View'];
  return value==='guided'&&!supportsReading()?'translated':value;
@@ -148,7 +149,7 @@ function studyLine(l,i){
 function studyPage(){
  const lang=course(),pack=song.study?.[lang],seen=new Set();
  if(page==='sounds'){
-  const desc=lang==='en'?'الكتابة العربية تقريبية. نستخدم پ لصوت p، وڤ لصوت v، وگ لصوت g في go. استمع إلى السطر قبل قراءة الحروف، ثم جرّب تقليد الإيقاع. يتغيّر نطق بعض الكلمات في الغناء.':'استمع إلى النبرة وطول المقاطع قبل أن تقرأ. إذا ظهر رمز ´ فهو يدلّ على موضع النبر.';
+  const desc=lang==='en'?'اضغط على رمز مكبّر الصوت لتسمع السطر بالإنجليزية. استمع مرة، ثم كرّر الجملة وحاول تقليد النبرة والإيقاع.':'استمع إلى النبرة وطول المقاطع قبل أن تقرأ. إذا ظهر رمز ´ فهو يدلّ على موضع النبر.';
   return '<section class="summary"><h2>'+ui('guide')+'</h2><p dir="rtl" lang="ar">'+desc+'</p><p>'+ui('voiceHelp')+'</p></section>'+
    readingGuides[lang].map(([key,examples,help])=>'<section class="detail lessonDetail"><h2 dir="ltr">'+html(key)+'</h2><bdi lang="'+lang+'" dir="ltr">'+html(examples)+'</bdi><p dir="rtl" lang="ar">'+html(help)+'</p></section>').join('');
  }

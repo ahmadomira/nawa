@@ -12,7 +12,7 @@ Choose **العربية**, **English**, or **Русский** beside the setting
 - **English** pairs a familiar Arabic lyric with its English translation. For an original English track, the English lyric appears first. Explanations use Arabic. The **Phrases** tab collects the expressions in the lesson. The **Sounds** tab explains pronunciation for Arabic speakers.
 - **Russian** uses the Russian translation in existing Arabic files. Original Russian tracks can supply their own reading guides and Arabic explanations. The amount of material depends on the package.
 
-Use **Translated** to read both languages. **Guided** adds approximate Arabic pronunciation where available. To concentrate on the target text, choose **English only** or **Russian only**. **Listen** hides the text. **Recall** shows an Arabic prompt. Reveal a single line when ready. Each target remembers its reading mode.
+Use **Translated** to read both languages. Use the speaker button to hear English. For Russian, **Guided** adds an Arabic-script reading when available. To concentrate on the target text, choose **English only** or **Russian only**. **Listen** hides the text. **Recall** shows an Arabic prompt. Reveal a single line when ready. Each target remembers its reading mode.
 
 The triangle plays the recorded track. The speaker reads one study line, pausing the recording. Speech uses an installed local voice with a matching language, or a spoken clip in the package. Choose **Included** in Settings if you prefer the bundled clips. Without either source the text remains available. The app does not send lyrics to a speech service.
 
@@ -71,7 +71,7 @@ Use short ASCII letters, numbers, underscores and hyphens for identifiers. Give 
 
 ### Additional study material and original tracks
 
-An optional study.json contains one entry per study language. Each has an optional Arabic summary and a required entries map indexed by lyric key. Each entry may supply a target-language phrase, an Arabic explanation (ar), an approximate Arabic reading (reading) and a base64-encoded MP3 (voice, up to 300000 characters). The total study file must fit within 2 MiB. The reader skips unavailable aids. Fields containing text are rendered as text.
+An optional study.json contains one entry per study language. Each has an optional Arabic summary and a required entries map indexed by lyric key. Each entry may supply a target-language phrase, an Arabic explanation (ar) and a base64-encoded MP3 (voice, up to 300000 characters). Russian entries can also supply an Arabic-script reading (reading). The reader ignores older English reading hints and keeps them intact when exporting. The total study file must fit within 2 MiB. The reader skips unavailable aids. Fields containing text are rendered as text.
 
 For version 2 use the same ZIP layout with the following fields. This is a minimal example for one untimed English line.
 

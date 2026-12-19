@@ -29,7 +29,22 @@ test('upgrading matching text retains local time and audio',()=>{
  next.translations.a.en='changed';
  assert(!Study.matches(old,next));
 });
-test('an original in either language uses the corresponding reading and preserves repeated lines',async()=>{
+test('English lessons ignore both legacy reading fields and keep the voice, notes and original data',async()=>{
+ const song=structuredClone(fixture);
+ song.pronunciation.a.ar='fallback';
+ song.study={en:{entries:{a:{ar:'شرح',reading:'hint',voice:'YQ=='}}},ru:{entries:{a:{reading:'Russian hint'}}}};
+ const t=Study.fields(song,song.lyrics[0],'en');
+ assert.equal(t.reading,'');
+ assert.equal(t.entry.ar,'شرح');
+ assert.equal(t.entry.voice,'YQ==');
+ assert.equal(Study.fields(song,song.lyrics[0],'ru').reading,'Russian hint');
+ assert.deepEqual(await Archive.unpack(await Archive.pack(song)),song);
+ delete song.study.en.entries.a.reading;
+ delete song.study.ru.entries.a.reading;
+ assert.equal(Study.fields(song,song.lyrics[0],'en').reading,'');
+ assert.equal(Study.fields(song,song.lyrics[0],'ru').reading,'fallback');
+});
+test('originals preserve repeated lines and only Russian shows reading hints',async()=>{
  for(const lang of ['en','ru']){
   const text=fixture.translations.a[lang];
   const s={metadata:{version:2,source:lang,id:'sample',title:'Test',artist:'Test'},
@@ -38,7 +53,7 @@ test('an original in either language uses the corresponding reading and preserve
   const item=await Archive.unpack(await Archive.pack(s));
   assert.equal(Study.target(item,'ar'),lang);
   assert.equal(Study.fields(item,item.lyrics[1],lang).lesson,text);
-  assert.equal(Study.fields(item,item.lyrics[0],lang).reading,'test');
+  assert.equal(Study.fields(item,item.lyrics[0],lang).reading,lang==='ru'?'test':'');
   assert.throws(()=>Archive.validate({...item,translations:{}}));
   assert.throws(()=>Archive.validate({...item,study:{[lang]:{entries:{a:{voice:'!!'}}}}}));
  }
