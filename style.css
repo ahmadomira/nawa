@@ -266,3 +266,36 @@ dialog::backdrop{background:#10282466;backdrop-filter:blur(4px)}
 @media(max-width:360px){
  .navrow{gap:15px}.tab{font-size:14px}
 }
+
+/* Practice timing */
+.calibrationLink{
+ display:grid;grid-template-columns:auto 1fr auto auto;text-align:left;
+ border-radius:12px;width:100%;min-height:48px;gap:9px;padding:8px 11px;
+ font-size:14px;background:var(--soft);color:var(--cta)
+}
+.calibrationLink span{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.calibration{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.adjustLabel,.compareNav,.calibrationFoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.adjustLabel{font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);margin-bottom:3px}
+.adjustLabel output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent)}
+.adjustBar{display:grid;align-items:center;grid-template-columns:44px minmax(0,1fr) 44px;gap:13px}
+.adjustBar input[type=range]{height:44px;touch-action:pan-y}
+.stepper{height:44px;border-radius:14px;background:var(--rail);color:var(--cta);font-size:23px}
+.calibration button:disabled{opacity:.35;cursor:default}
+.compare{background:var(--faint);border:1px solid var(--hair);border-radius:18px;padding:4px 11px 12px}
+.compareNav{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+.compareNav .circle{width:44px;height:44px;color:var(--cta)}
+#clipArabic{font:23px/1.6 "Geeza Pro","Noto Naskh Arabic",serif;color:var(--ink);text-align:center;text-wrap:balance;margin:0 2px 12px}
+.compareActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.comparePlay{background:var(--soft);color:var(--cta);min-height:44px;padding:8px 4px;gap:6px;border-radius:12px;font-size:14px;font-weight:600}
+#compare-adjusted{background:var(--cta);color:var(--on)}
+.comparePlay[data-playing=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--cta)}
+#previewHint{margin:11px 4px 0}
+#previewHint:empty{display:none}
+.calibrationFoot .link{min-height:44px}
+.calibrationFoot .link:first-child{color:var(--accent)}
+@media(max-width:360px){
+ .calibrationLink{gap:5px;font-size:13px;padding:8px}
+ .comparePlay,.calibrationFoot .link{font-size:13px}
+ .calibration{gap:8px}
+}

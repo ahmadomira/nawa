@@ -16,6 +16,14 @@ Tap **English** or **Русский** beside the settings icon. You can also cho
 4. Tap a line's play button to practice. Switch **Line** to **Song** to continue through the track. Use the sliders icon for repetition, pauses, speed, reading aids and color scheme.
 5. The cover menu opens timing edits and ZIP export. After edits, save a new ZIP to Files. Importing another package with the same id replaces its audio and timestamps after confirmation. Bookmarks and preferences stay on the device.
 
+## Line calibration
+
+Open **Settings → Playback → Line calibration** to adjust single lines and their repeats. Start and End both default to 100 milliseconds earlier, keeping the duration the same unless a clip reaches a track boundary. Drag the sliders or use the buttons for 10 millisecond steps. The fade at both edges defaults to 5 milliseconds.
+
+Use the arrows to choose a line. **Original** plays the saved boundaries without fades. **Adjusted** previews your settings once. **Reset defaults** restores just these three controls. They are saved locally for all songs and leave full-song playback, highlighting, and exported timestamps unchanged.
+
+Nawa cuts each practice clip locally in memory. While decoding, or if a recording is too large or cannot be decoded, playback uses a separate player that seeks to the adjusted times. The end may be less precise and fades are unavailable in that mode.
+
 ## One-time import
 
 Choose one Nawa ZIP or a collection in Files. A collection is a single ZIP containing intact song ZIPs, optionally inside one folder. Use a maximum of 40 songs and 80 MiB total. The reader checks the whole collection before writing it to local storage, and asks before replacing an existing song.
